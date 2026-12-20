@@ -1,0 +1,311 @@
+# Plan: architecture draft and progress
+
+*Working draft. Nothing here is final. Every design choice is a current leaning, to be tested and adjusted. See [VISION.md](VISION.md) for the intention behind the project.*
+
+---
+
+## Status
+
+| | |
+|---|---|
+| **Phase** | Discussion and architecture. **Nothing built yet.** |
+| **Last updated** | 2026-12-19 |
+| **Next step** | Work through the remaining big problems (next up: how bodies get built fast); then agree on the first thing to test. |
+
+### Progress log
+
+- **2026-12-19 (later still):** Chose approach D for bodies (skeleton templates + generated shapes). Set the $0 asset budget: 3D matter comes from code generators first, plus free CC0 asset packs. Decided "sized" things (houses, etc.) are assembled from modular pieces by generators. Added the defaults rule: anything the AI doesn't specify is filled from a default pool.
+- **2026-12-19 (later):** Decided the AI drives bodies directly at joint level instead of canned actions. Added spring-based motion, loops vs moments (loops include involuntary motion like breathing and flame flicker, declared by the AI itself), irregularity chosen by the AI with organic as default, a rolling buffer for continuous life, and draft input/output shapes. Deferred the details of moments layered on loops, and AI-defined triggers.
+- **2026-12-19:** Defined the vision. Researched existing projects (below). Drafted the layered architecture, the inline-cue protocol idea, the timing model, and the builder contract. Open questions listed at the end.
+
+---
+
+## Settled so far
+
+These came out of discussion and match the vision. They can still change.
+
+- **The AI is a being in its world, not a tool.** It chooses its form, its actions, and whether to answer with a scene, with words, or both.
+- **General-purpose, not only teaching.** You can ask for anything. Content limits are the equipped model's own limits.
+- **Real 3D objects, not generated video.** Things are created, kept, moved and animated live.
+- **Idle is almost free.** The AI can choose to rest (for example as a floating sphere) with a wake condition. While resting, the engine keeps it animated and **no model calls are made**. A message from you always wakes it.
+- **Speed is the top engineering priority.** Token speed is outside our control, so every other stage must be as fast as possible.
+- **The AI inhabits its bodies.** Someone else (a builder) can make the mesh, but the main AI drives it directly, down to individual joints. No canned "horse: sleep" actions.
+- **Even involuntary motion is the AI's choice.** Breathing, flame flicker and swaying are loops the AI declares itself. The engine only keeps them running.
+- **The AI chooses irregularity.** Organic variation is the default, but the AI can ask for something else.
+- **Bodies: approach D.** A small set of standard skeletons, with body shapes generated per creature.
+- **$0 asset budget.** No paid assets. 3D matter comes mainly from generators (code) and free CC0 packs.
+- **Unspecified means default.** Anything the AI doesn't specify is filled from a default pool. Specific variants only appear when asked for.
+
+---
+
+## Architecture (current leaning)
+
+```
+ You (text / voice)
+        │
+        ▼
+ ┌─────────────────────┐
+ │ 1. DIRECTOR         │  The equipped model (Claude etc.) + its "education":
+ │    (main model)     │  what it can do, the protocol, its personality.
+ └─────────┬───────────┘  Writes ONE stream: words + inline cues.
+           │ token stream
+           ▼
+ ┌─────────────────────┐
+ │ 2. INTERPRETER      │  Parses the stream as tokens arrive.
+ │    (handshake)      │  Words → voice/text.  Cast lines → Builder.
+ └───┬────────────┬────┘  Cues → timeline, anchored to their words.
+     │            │
+     ▼            ▼
+ ┌────────┐  ┌──────────────────────────┐
+ │ 3.     │  │ 4. ENGINE                │
+ │BUILDER │─▶│ Scene, objects, motion,  │◀── playback clock
+ │(craft- │  │ camera, in-between       │    (voice / subtitle pace)
+ │ ing AI)│  │ frames, placeholders     │
+ └────────┘  └────────────┬─────────────┘
+                          │ world state, manifests, screenshots
+                          ▼
+                back to the Director (its perception)
+```
+
+### 1. Director: the equipped model
+
+- Gets an "education" covering what it can do, the protocol, and how to direct (scene, objects, motion, camera). The educational layer from the vision.
+- **Personality lives here.** It's in the choices: what to show, when, from which angle, how things are described ("chunky cartoon cake" vs "realistic cake"), and what to leave out.
+- Personality is a **swappable character layer** on top of a fixed set of abilities.
+
+### 2. Interpreter: the handshake
+
+**Key idea: one stream, cues woven into the words.** There's no separate side channel. Commands sit exactly where they belong in the sentence, and the interpreter splits them out as tokens arrive.
+
+Illustrative syntax only. The real syntax is an open question:
+
+```
+<cast>
+cake1: 3-tier birthday cake, white frosting, lit candles | can: splat
+kid1: birthday kid, party hat | can: flinch, laugh, wipe_face
+friend1: mischievous friend | can: grab, throw
+</cast>
+<set>backyard party, afternoon, balloons, string lights</set>
+
+[cam wide] Cake-smashing actually started as a prank tradition—
+[friend1 grab cake1] [cam close friend1] the idea is that the birthday person
+is the center of attention, so [friend1 throw cake1 -> kid1.face 0.8s]
+[cake1 splat] [kid1 laugh] getting messy is part of the celebration.
+```
+
+- **IDs** are assigned in the cast (the vision's `203: throw` idea).
+- **Cast lines are sent to the Builder the moment each line closes**, not when the response ends.
+
+### Timing: how sync works
+
+- **The model never predicts time or frame positions.** A cue is anchored to the word it sits next to.
+- **Playback is the clock.** Generation is faster than speech, so text runs ahead into a buffer. A cue fires when the *voice reaches that word*: voice engines can report word timings, and without voice, subtitles are revealed at speaking pace.
+- **Durations** are explicit (`0.8s`) or "until the next cue".
+- **Sequences** (`forward 3:4, up 3:4`) run in order on the engine's own timeline while speech continues.
+- **The engine fills in every frame between moments.**
+
+### Three levels of direction (the model picks per moment)
+
+| Level | Example | Used for |
+|---|---|---|
+| **1. Intent verbs** | `friend1 throw cake1 -> kid1.face` | Most of the time. Fast and cheap. |
+| **2. Spatial moves** | `orca1 moveTo 0,-40,20 4s ease-in` | A specific path or position it cares about. |
+| **3. Raw code** | engine script | Something custom no verb covers. |
+
+This answers "manual vs literal directing": both exist, and the Director decides which level to use. When a detail matters to it, it drops a level and takes control.
+
+### Control model: how the AI moves things
+
+**The Builder makes bodies, and the AI lives in them.** Once a body exists, its skeleton (joint names and ranges) is part of the manifest, and the Director drives those joints directly.
+
+**Springs, not tweens.** A tween ("go from A to B in 2 s") snaps when a new command arrives mid-move. Instead, every joint is a spring: the AI sets where a joint *wants* to be and how softly it gets there (`~slow`, `~loose`). That means:
+- commands can arrive at any moment and blend in without snapping
+- chained parts like tail joints lag behind each other naturally, so motion ripples
+- rough signals from the AI still look organic
+
+The engine is the body's physics, not a second brain. It makes no choices.
+
+**Two kinds of commands:**
+
+| Kind | Behavior | Example |
+|---|---|---|
+| **Loop** | Runs until the AI changes or stops it | `candle.1-3.flame loop sway LR 5` |
+| **Moment** | Happens once | `fan1 blow R 3` |
+
+- **Loops cover "involuntary" motion** (breathing, blinking, flicker, idle sway), but the AI still sets them. It declares them once, and they cost nothing while running.
+- **Cause and effect stays in the AI's head.** It blows on the candles, so it turns the flames off: `candle.1-3.flame off`. The engine doesn't simulate it.
+- **Emotion shows through loops.** Switching `chest loop breathe slow` to `breathe fast` is the AI expressing a state.
+- **Small, general vocabulary.** A handful of loop types (sway, breathe, swish, bob, pulse, flicker, spin, twitch) plus parameters (size, speed, frequency) work on any part of any object. The vocabulary and its rules are given in the first introduction and cached.
+- **Irregularity is a parameter the AI controls.** The default is organic (slight natural variation, not metronome-regular), but the AI can choose otherwise.
+
+Example: a horse sleeping in a meadow, with nobody prompting it.
+
+```
+chest loop breathe slow deep
+tail loop swish lazy
+ear.L loop twitch rare
+eyes closed
+...                          ← quiet; nothing sent
+ear.R flick                  ← moment
+head lift 10 ~slow           ← moment
+chest loop breathe fast      ← startled; its state changes
+```
+
+### 3D matter: where things come from
+
+**Budget: $0.** Nothing is bought. That's workable because **generators are just code**: a wall is a box with a window cut out, and a house is walls, corners, a roof and a door arranged by rules. Code costs development time, not money.
+
+**Three sources:**
+
+| Source | Speed | Limits | Role |
+|---|---|---|---|
+| **Generators (code)** | Fast | Stylized look | **Primary.** Unlimited variety, no cost. |
+| **Free CC0 asset packs** | Instant | Only what exists | Polished common props; modular pieces for kits |
+| **Text-to-3D** | Slow | Static, hard to rig; usually paid | Not planned for now |
+
+**Free sources to evaluate** (stylized/low-poly, mostly CC0, which means free even commercially; check each pack's license): Kenney (large modular kits: buildings, city, nature, furniture), Quaternius (low-poly animals, characters, nature, some already rigged), Poly Haven (CC0 models, textures, sky maps), ambientCG (CC0 textures), Poly Pizza (low-poly aggregator; mixed CC0 / CC-BY). Their styles are compatible with the generated stylized look.
+
+**Bodies, approach D:** a dozen or so standard skeletons (four-legged, two-legged, fish, bird, snake, wheeled...) with **generated** body shapes. Joint names are standardized per body type (every quadruped has `leg.FL`, `neck`, `tail.1-n`), so the AI's vocabulary works on any creature of that type. New body types fall back to jointed puppets (shapes attached at pivots).
+
+**Sized things are assembled, not stored.** Houses, fences, roads and similar things are built by generators from modular pieces (walls, corners, doors, windows, roof parts, stairs) to exact size: `house 8x6m, 2 floors, gable roof, wood, red door`. Stretching a whole stored house would deform its doors and windows.
+
+**Routing: what kind of thing → where it comes from**
+
+| Kind of thing | Source | Example |
+|---|---|---|
+| Defined by dimensions | Generators + modular pieces | Houses, fences, roads, tables, terrain, seabed |
+| Living things | Skeleton templates + generated shapes | Horse, orca, kid, dragon |
+| Specific props | Library first, generated if no match | Lamp, bicycle, fan |
+| Natural scatter | Generators | Grass, trees, rocks, flowers, clouds |
+
+The Director only says **what** it wants. The interpreter routes it, and the Director doesn't need to know which source was used.
+
+**Defaults rule.** Anything the AI doesn't specify comes from a default pool:
+- **Library:** items tagged with a generic class (`home`) form the default pool for that word. Specific variants (`mansion`) are only used when asked for.
+- **Generators:** unspecified parameters are randomized within a "default" range. `home` might come out 6–12 m, 1–2 floors, any roof.
+- **It stays picked.** Once a default is chosen it persists in the world and isn't re-rolled, and the manifest tells the AI what it got.
+
+**Library ingestion (done once, when an asset is added, never at runtime):**
+- Convert to one format (GLB). Normalize scale (1 unit = 1 m), facing, and pivot (on the ground). Compress.
+- Tag size, class, default/specific, style, and named parts (`door`, `seat`). Pre-rig anything with a skeleton.
+- Write a short description per asset into a meaning-based search index, so lookups take milliseconds.
+- Restyle materials where needed so everything matches.
+
+### Continuous life: the rolling buffer
+
+A model call can't run forever, and **new information can't be fed into a call that's already running**. So instead:
+
+- Each call writes the **next ~30–60 s** of timestamped commands, faster than real time. The engine plays them at real speed.
+- **Before the buffer runs out**, the next call starts with fresh perception, so the AI is always slightly ahead of playback.
+- **Interrupts:** when something important happens (the user speaks, something appears), cut the buffer and call immediately. Reaction time equals the call's startup delay (to be measured).
+
+### Draft shapes (not final)
+
+**Output: what the AI sends.** One line per moment, short plain words (cryptic codes hurt reliability), no JSON (braces and quotes cost tokens). Roughly 8–15 tokens per line.
+
+```
+@0.0  neck yaw-15 pitch+5 ~slow
+@0.3  ear.L back
+@0.8  tail.2-5 swish L ~loose
+@2.0  head lower 30 ~slow ; eyes half
+```
+
+`@time` = offset within the batch. No ID needed when moving its own body.
+
+**Input: what comes in.** Every input token adds delay before the first output token.
+
+- **Body map and vocabulary are sent once and cached**, so they're nearly free after the first call:
+  ```
+  body horse: neck(yaw±60 pitch±40) head ear.L/R(fwd side back flick)
+  jaw eyes(open half closed) spine(bend) tail.1-6 leg.FL/FR/BL/BR(lift bend rest)
+  ```
+- **Each tick sends only what changed**, including **active loops**, so it remembers what's running:
+  ```
+  t=1834  you: horse, lying, meadow  mood: drowsy
+  running: chest breathe slow | tail swish lazy | ear.L twitch rare
+  near: fence1 3m N | creek 12m E | bird4 landed 2m W (new)
+  user: away 14m
+  ```
+- **Screenshots only when needed.** An image is far larger than a text line.
+
+### 3. Builder: the crafting department
+
+- **A separate fast AI** turns cast descriptions into meshes, parts and motions, with objects built in parallel.
+- **It returns a manifest**, which is the contract between the two AIs: ID, real size, named parts (`orca1.tail`, `kid1.face`), and supported actions.
+- **The Director declares needed actions up front** (`can: splat`), so the Builder guarantees they exist.
+- **Placeholders:** if an object isn't ready when its cue fires, a soft blob stands in and morphs into the real thing when it arrives.
+- **Library and generators:** finished objects are reused. Common things (trees, water, terrain, grass, rocks, people, animals) come from fast parametric generators like `tree(pine, 6m)` with no AI call. The Builder AI only handles new things, so the world gets faster the more it's used.
+
+### 4. Engine
+
+- Creates and holds the 3D scene, executes motions, and computes the in-between frames.
+- **Camera in shot language:** `cam wide`, `cam close kid1`, `cam follow orca1`, `cam orbit cake1`. The engine computes the real camera position from object sizes in the manifest, which handles the different scales of objects.
+- **Placement by relation:** `cake1 on table1`, `friend1 left-of kid1 2m`, `seabed below orca1 4000m`. The engine turns it into coordinates, because models are bad at coordinates and good at relationships.
+
+### Perception: how the AI knows what exists
+
+1. **Manifests:** what the Builder actually made.
+2. **World state as text:** what exists, where, what's moving, and its own current form, given to the Director each turn. Cheap.
+3. **Vision:** screenshots of its own world, so it can notice problems and fix them.
+
+**Known limit:** during a single streamed response it performs blind. It sees the result afterwards and can correct on its next turn.
+
+### Cost model
+
+| State | Model calls | Rough cost |
+|---|---|---|
+| **Resting** (sphere floating, waiting) | None | Free |
+| **Light ticks** (occasional check-ins while alone) | Occasional, mostly cached | Roughly cents per hour |
+| **Engaged** (talking, building scenes) | Continuous | Big scene roughly 10–20¢ on Opus 5.5; small replies much less |
+
+| **Alive alone** (e.g. horse in a meadow, fine-grained) | Rolling buffer | Opus 5.5 roughly $1–4/hour; a cheap model like Haiku, pennies. Loops cut this a lot, since tokens are spent only on changes. |
+
+The cost figures are estimates from current pricing, not measured. "How alive while nobody's watching" is a dial the user sets. Option for later: a cheaper model for idle check-ins and the main model when engaged. That's a trade-off against "one mind".
+
+### Speed levers (what we control)
+
+- Parse and dispatch while tokens stream, so nothing waits for the full response.
+- Build in parallel, with a fast model as the Builder.
+- Library and parametric generators for common objects.
+- Placeholders to hide build time.
+- The voice buffer: speech is slower than generation, which leaves free build time.
+- Less thinking before the Director's first token.
+
+---
+
+## Landscape: what already exists (researched 2026-12-19)
+
+Pieces of this exist. We found **no project that combines them**. Searches can miss private or very new work.
+
+| Category | Examples | What's missing compared to this project |
+|---|---|---|
+| **World models** (AI dreams the world as video frames) | Google Genie 3 / Project Genie, Roblox Cube, NVIDIA Cosmos, Decart Oasis | Interactive video, not real objects. Short memory. No self. |
+| **Generated environments** | World Labs Marble, text-to-3D (Meshy, Tripo) | Static. Nothing lives or moves. |
+| **AI writes code that builds 3D** (closest technically) | Microsoft LLMR, Mirage Tesseract, BlenderMCP, Google Three-Live, block-sandbox | Tools that wait for orders. No presence, no own form, nothing when idle. |
+| **Agent-built 3D explainers** | agentic-3d-explainer-pipeline (word-timed to voice), explain3d, present-for-humans | Rendered videos or pages, not a live world. No self. |
+| **AI living autonomously in a world** | Altera Project Sid, agent-inception, Microsoft VEGA, ego (YC) | Simulations you watch, not assistants you talk to. Fixed game worlds and bodies. |
+| **AI with a 3D body** | embodied-agent-studio, tailored-ai | Preset avatar bodies. Can't build anything. |
+
+**Where this project sits:** it uses the "AI writes code that builds 3D" approach for real objects, and adds what none of those have: **the AI is someone living there, not a tool being operated.**
+
+---
+
+## Open questions
+
+1. **Exact protocol syntax.** Tags, brackets, or a line format? How compact can it be while staying reliable?
+2. **Verb vocabulary.** Which intent verbs are built into the engine (move, arc/throw, follow, orbit, squash, attach, emit), and which come from the Builder's manifest?
+3. **Builder output format.** What it actually produces: code, a primitive-composition format, or parametric generator calls? *(Generators are now primary, so mostly generator calls plus generated body shapes.)*
+4. **Missing actions.** What happens when the Director uses an action the Builder didn't make?
+5. **Voice.** Which voice engine provides word timings, and what's the text-only fallback?
+6. **Autonomy.** How often it acts when alone, and what wakes it.
+7. **Platform.** Web app or desktop app.
+8. **Look.** Stylized or realistic. *(Leaning stylized: it fits generators, the $0 budget, and the free CC0 packs.)*
+9. **The user's presence.** Is the user an invisible camera, or present in the world?
+10. **One persistent world** that grows, or stages per topic?
+11. **Measure before deciding granularity:** startup delay with a realistic input, output tokens per second, tokens per command line.
+12. *(Deferred)* How a moment layers on top of a running loop on the same part.
+13. *(Deferred)* AI-defined triggers (`when fan1 blow → candle.flame off`) for instant reactions without a model call.
+
+## Proposed first experiment (not started)
+
+Test the spine before anything looks good. Use **labeled placeholder boxes** in place of real models, and check one thing: **can the model direct well in the protocol?** Does it place cues sensibly, stage things interestingly, and keep track of its IDs? If it works with boxes, the rest is engineering. If it doesn't, nothing downstream can save it.
