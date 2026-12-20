@@ -12,3 +12,8 @@ html, body, #root {
    bottom: 20px;
    left:20px;
 }
+.talkButton {
+  position: absolute;
+  bottom: 20px;
+  left: 220px;   /* to the right of the input; adjust to taste */
+}
