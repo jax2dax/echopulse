@@ -19,11 +19,11 @@
 ┌───────────────────────────────────▼──── BROWSER (Vite, port 5173) ───────┐
 │                                                                          │
 │  App.tsx                                                                 │
-│    talk()     reads the stream piece by piece ──────────┐          ✅    │
+│    talk()     reads the stream → startStream, feed, endStream ┐   ✅    │
 │    <input>    command box: you type "box1 spin 2" ──┐   │          ✅    │
 │                                                     │   │                │
 │  interpreter.ts                                     │   ▼                │
-│    feed()        sorts speech vs commands ◀─────────┼── piece      🚧    │
+│    feed()        sorts speech vs commands ◀─────────┼── piece      ✅    │
 │    runCommand()  understands one command ◀──────────┘              ✅    │
 │                                                                          │
 │  engine.ts                                                               │
@@ -62,9 +62,9 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 
 | Function | File | Its one job | Status |
 |---|---|---|---|
-| `feed(piece)` | interpreter.ts | **Sort** the stream: speech vs commands. Holds incomplete commands in a buffer until the rest arrives. | 🚧 |
-| `say(text)` | interpreter.ts (private) | The **text channel**: console now, subtitles/voice later. Commands never appear here. | 🚧 |
-| `startStream()` / `endStream()` | interpreter.ts | Reset the buffer at the start of a reply; warn about an unfinished command at the end | 🚧 |
+| `feed(piece)` | interpreter.ts | **Sort** the stream: speech vs commands. Holds incomplete commands in a buffer until the rest arrives. | ✅ |
+| `say(text)` | interpreter.ts (private) | The **text channel**: console now, subtitles/voice later. Commands never appear here. | ✅ |
+| `startStream()` / `endStream()` | interpreter.ts | Reset the buffer at the start of a reply; warn about an unfinished command at the end | ✅ |
 | `runCommand(text)` | interpreter.ts | **Understand** one command: split it, check its **shape** (3 parts, number at the end) | ✅ |
 | `command(id, action, value)` | engine.ts | **Store** the intention after checking its **meaning** (known object? known action?) | ✅ |
 | `update(dt)` | engine.ts | **Do** it: every frame, apply every stored intention, scaled by `dt` | ✅ |
@@ -143,7 +143,7 @@ talk() in App.tsx:  fetch → getReader() → read() loop → TextDecoder → fe
 | `src/App.tsx` | UI shell: Canvas, command box, Talk button, `talk()` stream reader |
 | `src/Scene.tsx` | The 3D scene (lights, box, OrbitControls); registers the box; calls `update` each frame |
 | `src/engine.ts` | Registry, intentions, `command`, `update` |
-| `src/interpreter.ts` | `runCommand` (+ `feed` / `say` / `startStream` / `endStream` 🚧) |
+| `src/interpreter.ts` | `runCommand`, `feed`, `say`, `startStream`, `endStream` |
 | `src/index.css` | Full-window layers, overlay positions |
 | `server/index.ts` | Node HTTP server: `/api/hello`, `/api/stream` |
 | `vite.config.ts` | React plugin + `/api` proxy to `:3003` |
