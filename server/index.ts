@@ -1,19 +1,15 @@
 import http from "node:http";
-
+import { streamReply } from "./models/openai.ts";
+if (!process.env.OPENAI_API_KEY) {
+  console.error("❌ OPENAI_API_KEY missing. Check .env");
+  process.exit(1);   // stop the server: no point running without a key
+}
+console.log("✅ OpenAI key loaded");
 const PORT = 3003;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const FAKE_REPLY = [
-  "Hello! ", "Let me ", "show you ", "something. ",
-  "[box1 spin 2] ",
-  "See, ", "it's spinning. ", "Now faster— ",
-  "[box1 spin 6] ",
-  "and now ", "I'll stop it. ",
-  "[box1 spin 0]",
-];
-// createServer takes a function that runs for EVERY request that arrives.
-//   req = the request (what the browser asked for: req.url, req.method...)
-//   res = the response (what we send back)
+
+
 const server = http.createServer(async (req, res) => {
   if (req.url === "/api/hello") {
     // TODO: send back the text "hello from the server" and finish (res.end)
@@ -21,13 +17,15 @@ const server = http.createServer(async (req, res) => {
 } 
 else if(req.url === "/api/stream") {
      res.setHeader("Content-Type", "text/plain; charset=utf-8")
-     // a helper that waits ms milliseconds
-
-for(const chunk of FAKE_REPLY) {
-  res.write(chunk);
-  await sleep(500);
-}
-res.end();
+  
+//send chuncks imitate ai
+      for await (const chunk of streamReply("Say hello in one short sentence.")) {
+        res.write(chunk);
+      }
+      res.end();
+      /*
+      for await (const chunk of streamReply()) {
+      */
 }
 else {
     // TODO: set res.statusCode to 404, then finish with res.end()

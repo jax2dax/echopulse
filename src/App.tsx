@@ -1,8 +1,7 @@
 import { Canvas } from "@react-three/fiber";
 import { Suspense } from "react";
  import Scene from "./Scene";
-import {runCommand} from "./interpreter"
-import{ feed, startStream, endStream } from "./interpreter";
+import{ feed, startStream, endStream , runCommand} from "./interpreter";
 
 //main part , takes the ais token stream response, and extracts command
 async function talk() {
