@@ -58,10 +58,11 @@ play(dt)        TIMES:   every heartbeat; a countdown says "not yet" while text 
     ├──▶ say("See, it's spinning.")        → on-screen subtitles (voice later)
     │
     ▼
-runCommand("box1 spin 2")   UNDERSTANDS:  splits it and checks it's valid
+runCommand("box1 spin 2")   parseCommand (command.ts) checks the SHAPE → a Command object
     │
     ▼
-command("box1", "spin", 2)  (engine)  STORES THE INTENTION:  spins: box1 → 2
+execute(cmd, by)  (engine)   VERB TABLE: unknown verb? → select(target) (id or @group, via the tag index)
+                             → the verb checks its MEANING and stores the intention: spins: box1 → 2
     │
     ▼
 update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y += 2 × dt
@@ -74,8 +75,9 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 | `play(dt)` | interpreter.ts, called every frame from Scene.tsx | **Time** it: hands out the next item when the countdown (`waitLeft`) reaches 0. Text sets the countdown to `length ÷ 15`. Commands fire immediately. | ✅ |
 | `say(text)` | interpreter.ts (private) | The **text channel**: appends each fragment to the on-screen `#subtitles` (direct DOM, not React state). Voice later. Commands never appear here. | ✅ |
 | `startStream()` / `endStream()` | interpreter.ts | Reset the buffer **and queue** at the start of a reply; warn about an unfinished command at the end | ✅ |
-| `runCommand(text)` | interpreter.ts | **Understand** one command: split it, check its **shape** (`id action value` or `id action value for Ns`) | ✅ |
-| `command(id, action, value)` | engine.ts | **Store** the intention after checking its **meaning** (known object? known action?) | ✅ |
+| `runCommand(text, by)` | interpreter.ts | parse (SHAPE, via `parseCommand` in command.ts) → `execute`; logs the rejection reason | ✅ |
+| `execute(cmd, by)` | engine.ts | Verb table lookup → `select(target)` (id or `@tag`) → the verb checks MEANING and stores intentions; one diary entry per command; returns an error reason or null | ✅ |
+| `select(target)` | engine.ts | `"box1"` → [box1], `"@box"` → every entity with that tag (tag index, no scan) | ✅ |
 | `update(dt)` | engine.ts | **Do** it: every frame, apply every stored intention, scaled by `dt` | ✅ |
 
 ### Two entry points, one chain

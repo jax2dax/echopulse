@@ -13,11 +13,13 @@ import { play } from "./interpreter";
 export default function Scene() {
 
     const box1Ref = useRef<THREE.Mesh>(null);
-    
+    const box2Ref = useRef<THREE.Mesh>(null);
 
     useEffect(() => {
-  if (box1Ref.current) register("box1", box1Ref.current); // ✅ the real box exists now
-  return () => unregister("box1"); // runs later, when the box is removed
+  // Both boxes carry the tag "box", so "@box" reaches both of them.
+  if (box1Ref.current) register("box1", box1Ref.current, ["box"]); // ✅ the real box exists now
+  if (box2Ref.current) register("box2", box2Ref.current, ["box"]);
+  return () => { unregister("box1"); unregister("box2"); };          // runs later, when they're removed
 }, []);
 
 useFrame((_, delta) => {update(delta);play(delta);}); // runs every frame, delta = seconds since last frame
@@ -34,6 +36,12 @@ useFrame((_, delta) => {update(delta);play(delta);}); // runs every frame, delta
       <mesh ref={box1Ref}>
         <boxGeometry args={[1, 1, 1]} /> {/* width, height, depth in meters */}
         <meshStandardMaterial color="orange" /> {/* reacts to the lights */}
+      </mesh>
+
+      {/* A second box, 2 meters to the right, to test groups (@box). */}
+      <mesh ref={box2Ref} position={[2, 0, 0]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="skyblue" />
       </mesh>
     </>
   );

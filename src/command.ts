@@ -36,6 +36,14 @@ function tokenize(text: string): string[] | null {
   return text.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [];
 }
 
+// VALUE HELPERS: turn value text into numbers (shared by every verb).
+// "2s" → 2,  "500ms" → 0.5,  "2" → 2 (a bare number means seconds).  Bad → NaN.
+export function seconds(value: string): number {
+  if (value.endsWith("ms")) return Number(value.slice(0, -2)) / 1000;
+  if (value.endsWith("s")) return Number(value.slice(0, -1));
+  return Number(value);
+}
+
 // 4. PATTERNS: what a valid target, verb and key look like.
 //    ^ = start, $ = end, [a-z] = a letter, \w = letter/digit/_, * = repeat, (…)* = optional repeats
 const TARGET = /^(@[a-z][\w-]*|[a-z][\w-]*(\.[a-z][\w-]*)*)$/i;   // cake1, tower1.top, @food

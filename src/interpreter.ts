@@ -1,12 +1,5 @@
-import { command } from "./engine";
+import { execute } from "./engine";
 import { parseCommand } from "./command";
-
-// "2s" → 2,  "500ms" → 0.5,  "2" → 2 (a bare number means seconds).  Bad → NaN.
-function seconds(value: string): number {
-  if (value.endsWith("ms")) return Number(value.slice(0, -2)) / 1000;
-  if (value.endsWith("s")) return Number(value.slice(0, -1));
-  return Number(value);
-}
 
 // Understand one command (language v2) and run it.
 //   text: "box1 spin 4 for=2s"      by: who sent it ("ai" from the player, "you" from the command box)
@@ -18,27 +11,14 @@ export function runCommand(text: string, by: "ai" | "you"): boolean {
     console.error(`Rejected "${text}": ${parsed.error}`);
     return false;
   }
-  const cmd = parsed.command;
-  console.log("parsed:", cmd);           // TEMPORARY: see the Command object for anything typed
 
-  // 2. MEANING: for now only "spin" is supported, until the engine learns more verbs
-  if (cmd.verb === "spin") {
-    const speed = Number(cmd.main);                                 // spin's one unlabeled value
-    if (isNaN(speed)) {
-      console.error(`Rejected "${text}": spin needs a number, like "spin 4"`);
-      return false;
-    }
-    const duration = cmd.options.for !== undefined ? seconds(cmd.options.for) : undefined;
-    if (duration !== undefined && (isNaN(duration) || duration <= 0)) {
-      console.error(`Rejected "${text}": for= must be a positive time, like for=2s`);
-      return false;
-    }
-    command(cmd.target, "spin", speed, duration, by);
-    return true;
+  // 2. MEANING: the engine owns every verb
+  const error = execute(parsed.command, by);
+  if (error) {
+    console.warn(`Rejected "${text}": ${error}`);
+    return false;
   }
-
-  console.warn(`Not supported yet: verb "${cmd.verb}" (parsed fine, the engine can't do it yet)`);
-  return false;
+  return true;
 }
 
 //BUFFER
