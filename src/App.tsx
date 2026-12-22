@@ -4,8 +4,15 @@ import { Suspense } from "react";
 import{ feed, startStream, endStream , runCommand} from "./interpreter";
 
 //main part , takes the ais token stream response, and extracts command
-async function talk() {
-  const response = await fetch("/api/stream");     // ask the server, via the proxy
+async function talk(message: string) {
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers:{ "Content-Type": "application/json"},
+    body: JSON.stringify({message})
+  });     // ask the server, via the proxy
+
+
+
   const reader = response.body!.getReader();        // a tap on the incoming stream
   const decoder = new TextDecoder();                // raw bytes → text
 startStream();                                     // clear the waiting room
@@ -33,10 +40,8 @@ function App() {
     }
   }
     }} />
-    <button className="talkButton" onClick={talk}>
-      Talk to server
-    </button>
-    
+    <input className="chatBox" onKeyDown={(e)=>{if (e.key === "Enter") {talk(e.currentTarget.value); e.currentTarget.value = "";}}} />
+    <div id="subtitles" className="subtitles"></div>
     </>
   );
 }

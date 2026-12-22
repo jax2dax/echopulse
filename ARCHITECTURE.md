@@ -48,7 +48,13 @@ stream piece
     ▼
 feed()          SORTS:   "this part is speech, this part is a command"
     │                    (handles split pieces with the waiting room / buffer)
-    ├──▶ say("See, it's spinning.")        → text channel (console now, voice later)
+    ▼
+QUEUE           WAITS:   complete items in order  [text][command][text][command]…
+    │
+    ▼
+play(dt)        TIMES:   every heartbeat; a countdown says "not yet" while text is being read
+    │                    (timer = characters ÷ 15 per second)
+    ├──▶ say("See, it's spinning.")        → text channel (console now, subtitles/voice later)
     │
     ▼
 runCommand("box1 spin 2")   UNDERSTANDS:  splits it and checks it's valid
@@ -62,9 +68,11 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 
 | Function | File | Its one job | Status |
 |---|---|---|---|
-| `feed(piece)` | interpreter.ts | **Sort** the stream: speech vs commands. Holds incomplete commands in a buffer until the rest arrives. | ✅ |
+| `feed(piece)` | interpreter.ts | **Sort** the stream: speech vs commands, and **push** complete items onto the queue. Holds incomplete commands in a buffer until the rest arrives. | ✅ |
+| `queue` | interpreter.ts | Complete items (`{kind: "text" \| "command", text}`) **waiting their turn**, in order | ✅ |
+| `play(dt)` | interpreter.ts, called every frame from Scene.tsx | **Time** it: hands out the next item when the countdown (`waitLeft`) reaches 0. Text sets the countdown to `length ÷ 15`. Commands fire immediately. | ✅ |
 | `say(text)` | interpreter.ts (private) | The **text channel**: console now, subtitles/voice later. Commands never appear here. | ✅ |
-| `startStream()` / `endStream()` | interpreter.ts | Reset the buffer at the start of a reply; warn about an unfinished command at the end | ✅ |
+| `startStream()` / `endStream()` | interpreter.ts | Reset the buffer **and queue** at the start of a reply; warn about an unfinished command at the end | ✅ |
 | `runCommand(text)` | interpreter.ts | **Understand** one command: split it, check its **shape** (3 parts, number at the end) | ✅ |
 | `command(id, action, value)` | engine.ts | **Store** the intention after checking its **meaning** (known object? known action?) | ✅ |
 | `update(dt)` | engine.ts | **Do** it: every frame, apply every stored intention, scaled by `dt` | ✅ |
@@ -73,7 +81,7 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 
 ```
 you type in the command box ──▶ runCommand() ──▶ command() ──▶ update()
-AI stream ──▶ feed() ─────────▶ runCommand() ──▶ command() ──▶ update()
+AI stream ──▶ feed() ──▶ queue ──▶ play(dt) ──▶ runCommand() ──▶ command() ──▶ update()
 ```
 
 The input box skips `feed()` because it only ever contains one command, with no speech around it.
@@ -110,7 +118,7 @@ Both live in RAM (lost on refresh). Neither is exported: other files go through 
 Scene.tsx (React)                         engine.ts
 ─────────────────                         ─────────
 box appears   (useEffect) ── register("box1", mesh) ──▶  objects: box1 → mesh
-every frame   (useFrame)  ── update(delta) ───────────▶  apply intentions
+every frame   (useFrame)  ── update(delta) + play(delta) ──▶  apply intentions; hand out the next queued item when it's time
 box removed   (cleanup)   ── unregister("box1") ──────▶  forget box1 (and its spin)
 ```
 

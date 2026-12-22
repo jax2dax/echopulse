@@ -8,11 +8,14 @@
 
 | | |
 |---|---|
-| **Phase** | Discussion and architecture. **Nothing built yet.** |
-| **Last updated** | 2026-12-19 |
-| **Next step** | Work through the remaining big problems (next up: how bodies get built fast); then agree on the first thing to test. |
+| **Phase** | **Building.** First working pipeline: the AI acts in its world (see [ARCHITECTURE.md](ARCHITECTURE.md)). |
+| **Last updated** | 2026-12-21 |
+| **Next step** | Build the **playback clock** (timing mode A): a queue plus a player that reveals speech as subtitles at speaking pace and fires commands when playback reaches them. |
 
 ### Progress log
+
+- **2026-12-21:** ⭐ **Decided the timing model for commands** (see "Timing: how sync works"): word-anchored by default (A), optional engine-timed durations (B), and timestamped timelines for silent life (C). Found the problem live: `[box1 spin 4] … [box1 spin 0]` fired about 0.2 s apart because commands fire at *generation* speed.
+- **2026-12-20/21:** First build. Vite + R3F + TypeScript app; engine (registry, intentions, frame loop); command box; Node server with streaming; Vite proxy; stream parser (`feed`) that separates speech from commands; model adapters (fake, OpenAI) behind one `streamReply()` socket; first introduction (system prompt). **The AI now moves `box1` by itself.** Learned: models narrate instead of acting until told "only signals change the world" and shown GOOD/BAD examples.
 
 - **2026-12-19 (later still):** Chose approach D for bodies (skeleton templates + generated shapes). Set the $0 asset budget: 3D matter comes from code generators first, plus free CC0 asset packs. Decided "sized" things (houses, etc.) are assembled from modular pieces by generators. Added the defaults rule: anything the AI doesn't specify is filled from a default pool.
 - **2026-12-19 (later):** Decided the AI drives bodies directly at joint level instead of canned actions. Added spring-based motion, loops vs moments (loops include involuntary motion like breathing and flame flicker, declared by the AI itself), irregularity chosen by the AI with organic as default, a rolling buffer for continuous life, and draft input/output shapes. Deferred the details of moments layered on loops, and AI-defined triggers.
@@ -35,6 +38,7 @@ These came out of discussion and match the vision. They can still change.
 - **Bodies: approach D.** A small set of standard skeletons, with body shapes generated per creature.
 - **$0 asset budget.** No paid assets. 3D matter comes mainly from generators (code) and free CC0 packs.
 - **Unspecified means default.** Anything the AI doesn't specify is filled from a default pool. Specific variants only appear when asked for.
+- ⭐ **Commands are timed by meaning, not by the model's clock.** The model has no clock; it plans by order and meaning. During speech, commands fire when *playback* reaches them (A). Commands can carry an engine-run duration (B). Timestamped timelines are only for silent life (C).
 
 ---
 
@@ -96,13 +100,38 @@ is the center of attention, so [friend1 throw cake1 -> kid1.face 0.8s]
 - **IDs** are assigned in the cast (the vision's `203: throw` idea).
 - **Cast lines are sent to the Builder the moment each line closes**, not when the response ends.
 
-### Timing: how sync works
+### ⭐ Timing: how sync works (decided 2026-12-21)
 
-- **The model never predicts time or frame positions.** A cue is anchored to the word it sits next to.
-- **Playback is the clock.** Generation is faster than speech, so text runs ahead into a buffer. A cue fires when the *voice reaches that word*: voice engines can report word timings, and without voice, subtitles are revealed at speaking pace.
-- **Durations** are explicit (`0.8s`) or "until the next cue".
-- **Sequences** (`forward 3:4, up 3:4`) run in order on the engine's own timeline while speech continues.
+**Three facts everything rests on:**
+1. **The model is not time-aware; it's order-aware.** It has no clock and doesn't know how long its words take to say. It plans by **meaning and order**.
+2. **It remembers what it did, within a reply.** Every token it writes, it can see everything it wrote before. It knows `[orca spin 5]` is in effect, so it can decide later, by meaning ("the swordfish enters the story"), to stop it. **Across replies** it only knows if we tell it (perception: `running: orca spin 5`).
+3. **Generation finishes long before playback.** The model may be done writing before the person hears the middle. So the reference point is the **playback position**, not where generation is.
+
+**Three timing modes:**
+
+| Mode | Written as | Who keeps time | Duration comes from | Use for |
+|---|---|---|---|---|
+| **A. Word-anchored** (default) | `…like to [orca spin 5] spin… swordfish [orca spin 0]` | The **playback clock** | **The speech** between the two commands, however long it takes to say | Explanations: actions tied to what's being talked about |
+| **B. Engine-timed duration** | `[orca jump 2 for 1.5s]` | The **engine** | The number the model chose | Short self-contained moves (jump, flick, head turn) with their own natural length |
+| **C. Timestamped timeline** | `@0.0 orca swim slow` / `@2.3 orca turn left` | The **engine**, relative to batch start | The timestamps | **Silent life** (rolling buffer, alone), where there's no speech to anchor to |
+
+**The worked example:**
+```
+"Orcas like to [orca spin 5] spin as much as they dive underwater,
+ but when they meet the swordfish [orca spin 0] [swordfish forward 3]…"
+```
+- `[orca spin 5]` fires when **playback reaches** "to".
+- `[orca spin 0]` and `[swordfish forward 3]` fire when **playback reaches** "swordfish".
+- The orca spins for exactly as long as it takes to *say* the words in between. Nobody picks that number; it follows the story.
+
+**How playback works (mode A):**
+- `feed()` puts speech and commands into a **queue**, in order. The model can write as fast as it likes; the queue fills ahead.
+- A **player** consumes the queue at speaking pace: it shows speech as subtitles (later, voice drives the clock using its word timings) and fires each command when it reaches it.
 - **The engine fills in every frame between moments.**
+
+**What the model can't do:** wake up mid-reply at "+2.3 s" to react. It already wrote the whole reply. Within a reply it **plans ahead by meaning (A)** or **hands timing to the engine (B)**. Reacting to new events means a **new call** (the interrupt path of the rolling buffer).
+
+**Why the problem showed up:** right now commands fire at **generation** speed, so `[box1 spin 4] Isn't it mesmerizing? [box1 spin 0]` spun for about 0.2 s. The playback clock fixes that.
 
 ### Three levels of direction (the model picks per moment)
 

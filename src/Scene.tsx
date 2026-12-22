@@ -8,6 +8,7 @@ import { register, unregister, update } from "./engine";
 import { useRef, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { play } from "./interpreter";
 
 export default function Scene() {
 
@@ -19,7 +20,7 @@ export default function Scene() {
   return () => unregister("box1"); // runs later, when the box is removed
 }, []);
 
-useFrame((_, delta) => update(delta));
+useFrame((_, delta) => {update(delta);play(delta);}); // runs every frame, delta = seconds since last frame
   return (
     <>
       {/* Soft light from every direction, so nothing is pitch black. */}

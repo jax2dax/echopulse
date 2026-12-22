@@ -12,8 +12,22 @@ html, body, #root {
    bottom: 20px;
    left:20px;
 }
-.talkButton {
+.chatBox {
   position: absolute;
   bottom: 20px;
-  left: 220px;   /* to the right of the input; adjust to taste */
+  left: 50%;                    /* start at the middle of the screen... */
+  transform: translateX(-50%);  /* ...then shift back by half its own width = centered */
+  width: 400px;
+}
+.subtitles {
+  position: absolute;
+  bottom: 80px;                 /* above the chat box */
+  left: 50%;
+  transform: translateX(-50%);  /* centered */
+  max-width: 70%;
+  color: white;
+  font-size: 22px;
+  text-align: center;
+  text-shadow: 0 2px 6px black; /* readable on any background */
+  pointer-events: none;         /* clicks pass through to the 3D world */
 }
