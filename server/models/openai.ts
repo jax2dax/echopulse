@@ -1,13 +1,15 @@
 import OpenAI from "openai";
-import { INTRODUCTION } from "../introduction.ts";
 const client = new OpenAI();
 
-export async function* streamReply(instruction: string ,message:string){
+// One turn of the conversation, as the model needs it (no `time`: it doesn't use raw milliseconds).
+type Turn = { role: "user" | "assistant"; content: string };
+
+export async function* streamReply(instruction: string, messages: Turn[]){
     //# CReate the pipe
     const stream = await client.responses.create({
         model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-        instructions: INTRODUCTION,
-        input:message,
+        instructions: instruction,                                       // the route decides the introduction
+        input: messages.map((m) => ({ role: m.role, content: m.content })), // the WHOLE conversation, without `time`
         stream:true,
     });
     //# LOOP Through the incoming stream

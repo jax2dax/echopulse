@@ -8,7 +8,8 @@
 ];
 
 const sleep = (ms: number) => new Promise((resolve)=>{setTimeout(resolve, ms)});
-export async function* streamReply(){
+// Same shape as openai.ts (instructions + whole conversation), but ignores both.
+export async function* streamReply(_instruction: string, _messages: { role: "user" | "assistant"; content: string }[]){
     for(const chunck of FAKE_REPLY){
         yield chunck;
         await sleep(500);

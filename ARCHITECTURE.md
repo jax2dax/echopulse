@@ -12,8 +12,9 @@
 ┌──────────────────────── SERVER (Node, port 3003) ────────────────────────┐
 │  server/index.ts                                                         │
 │    /api/hello   → "hello from the server"                          ✅    │
-│    /api/stream  → streams FAKE_REPLY piece by piece (write…end)    ✅    │
-│                   (later: streams the real AI's reply)             ⏳    │
+│    POST /api/chat → adds your message to `history`, sends the        ✅    │
+│      INTRODUCTION + whole history to the model, streams the reply  ✅    │
+│      back, saves the full reply (tags included) to `history`       ✅    │
 └───────────────────────────────────┬──────────────────────────────────────┘
                                     │  via the Vite proxy (/api → :3003)
 ┌───────────────────────────────────▼──── BROWSER (Vite, port 5173) ───────┐
@@ -132,15 +133,20 @@ box removed   (cleanup)   ── unregister("box1") ──────▶  forge
 ## The streaming path
 
 ```
-FAKE_REPLY (server) ──write, sleep, write…, end──▶ /api/stream
-      │                                                 │
-      │  (later: the real model's token stream ⏳)       │ Vite proxy (dev only)
-                                                        ▼
-talk() in App.tsx:  fetch → getReader() → read() loop → TextDecoder → feed(piece)
+chat box (Enter) → talk(message) → POST /api/chat {message}   (via the Vite proxy, dev only)
+                                          │
+server:  check → history.push(user) → streamReply(INTRODUCTION, history)
+                                          │  adapter: models/openai.ts (or models/fake.ts)
+                                          │  yields text pieces; route glues them into fullReply
+                                          │  AND writes each piece back immediately
+         stream ends → history.push(assistant: fullReply)
+                                          ▼
+browser: getReader() → read() loop → TextDecoder → feed(piece) → queue → play(dt)
 ```
 
 - Pieces in the browser **don't always match** the server's writes: the network can merge or split them. That's why `feed()` buffers.
-- Model adapters (⏳): fake / OpenAI / Claude behind one `streamReply()` interface on the server. The browser never knows which model is talking.
+- **Model adapters** ✅: `fake.ts` and `openai.ts` share one shape, `streamReply(instructions, messages)`. The browser never knows which model is talking.
+- **Memory** ✅: the API is stateless; `history` (server RAM, one shared conversation) is resent every request. A restart erases it.
 
 ---
 
@@ -149,10 +155,12 @@ talk() in App.tsx:  fetch → getReader() → read() loop → TextDecoder → fe
 | File | Role |
 |---|---|
 | `src/main.tsx` | Starts React, loads `index.css` |
-| `src/App.tsx` | UI shell: Canvas, command box, Talk button, `talk()` stream reader |
-| `src/Scene.tsx` | The 3D scene (lights, box, OrbitControls); registers the box; calls `update` each frame |
-| `src/engine.ts` | Registry, intentions, `command`, `update` |
-| `src/interpreter.ts` | `runCommand`, `feed`, `say`, `startStream`, `endStream` |
-| `src/index.css` | Full-window layers, overlay positions |
-| `server/index.ts` | Node HTTP server: `/api/hello`, `/api/stream` |
+| `src/App.tsx` | UI shell: Canvas, command box, chat box, subtitles div, `talk()` stream reader |
+| `src/Scene.tsx` | The 3D scene (lights, box, OrbitControls); registers the box; calls `update` and `play` each frame |
+| `src/engine.ts` | Registry, intentions (`spins`), durations (`timers`), `command`, `update` |
+| `src/interpreter.ts` | `runCommand`, `feed`, queue, `play`, `say` (subtitles), `startStream`, `endStream` |
+| `src/index.css` | Full-window layers, overlay positions, subtitles |
+| `server/index.ts` | Node HTTP server: `/api/hello`, `POST /api/chat` with `history` |
+| `server/introduction.ts` | The first introduction (system prompt): world, signals, GOOD/BAD examples |
+| `server/models/openai.ts`, `fake.ts` | Model adapters with one shape: `streamReply(instructions, messages)` |
 | `vite.config.ts` | React plugin + `/api` proxy to `:3003` |
