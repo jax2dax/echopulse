@@ -1,41 +1,44 @@
 import { command } from "./engine";
+import { parseCommand } from "./command";
 
-// Understand one command like "box1 spin 2" and run it.
-// Returns true if it worked, false if the text was bad.
-//# UNnderstands the command: Parse 
-// Accepts "id action value" or "id action value for Ns".
-export function runCommand(text: string): boolean {
-  const parts = text.trim().split(/\s+/);
+// "2s" → 2,  "500ms" → 0.5,  "2" → 2 (a bare number means seconds).  Bad → NaN.
+function seconds(value: string): number {
+  if (value.endsWith("ms")) return Number(value.slice(0, -2)) / 1000;
+  if (value.endsWith("s")) return Number(value.slice(0, -1));
+  return Number(value);
+}
 
-  // 1. Only 3 or 5 parts are allowed.
-  if (parts.length !== 3 && parts.length !== 5) {
-    console.error("Invalid command. Expected: id action value [for Ns]");
+// Understand one command (language v2) and run it.
+//   text: "box1 spin 4 for=2s"      by: who sent it ("ai" from the player, "you" from the command box)
+// Returns true if it worked, false if it was rejected.
+export function runCommand(text: string, by: "ai" | "you"): boolean {
+  // 1. SHAPE: text → Command (the parser knows nothing about specific verbs)
+  const parsed = parseCommand(text);
+  if (!parsed.ok) {
+    console.error(`Rejected "${text}": ${parsed.error}`);
     return false;
   }
+  const cmd = parsed.command;
+  console.log("parsed:", cmd);           // TEMPORARY: see the Command object for anything typed
 
-  // 2. The value must be a number.
-  if (isNaN(Number(parts[2]))) {
-    console.error("Invalid value. Expected a number.");
-    return false;
-  }
-
-  // 3. Optional duration: "for 2s" → 2
-  let duration: number | undefined = undefined;           // starts as "no duration"
-  if (parts.length === 5) {
-    if (parts[3] !== "for" || !parts[4].endsWith("s")) {
-      console.error("Invalid duration. Expected: for <number>s");
+  // 2. MEANING: for now only "spin" is supported, until the engine learns more verbs
+  if (cmd.verb === "spin") {
+    const speed = Number(cmd.main);                                 // spin's one unlabeled value
+    if (isNaN(speed)) {
+      console.error(`Rejected "${text}": spin needs a number, like "spin 4"`);
       return false;
     }
-    duration = Number(parts[4].slice(0, -1));             // "2s" → "2" → 2  (5 parts = index 0..4)
-    if (isNaN(duration) || duration <= 0) {
-      console.error("Invalid duration. Must be a positive number of seconds.");
+    const duration = cmd.options.for !== undefined ? seconds(cmd.options.for) : undefined;
+    if (duration !== undefined && (isNaN(duration) || duration <= 0)) {
+      console.error(`Rejected "${text}": for= must be a positive time, like for=2s`);
       return false;
     }
+    command(cmd.target, "spin", speed, duration, by);
+    return true;
   }
 
-  // 4. All checks passed. Only NOW run it (with the duration, if any).
-  command(parts[0], parts[1], Number(parts[2]), duration);
-  return true;
+  console.warn(`Not supported yet: verb "${cmd.verb}" (parsed fine, the engine can't do it yet)`);
+  return false;
 }
 
 //BUFFER
@@ -53,6 +56,7 @@ export function runCommand(text: string): boolean {
 if (el) el.textContent = "";         // = replaces with nothing
     }
 
+//Feed: arrange the streamed pieces into commands and speech, for the player to imitate play(run the command())on the queue
     // Call with every piece that arrives from the stream.
     export function feed(piece: string) {
    
@@ -117,7 +121,7 @@ export function play(dt: number) {
   if (!item) return;                    //    empty → nothing to do
 
   if (item.kind === "command") {        // 3. command → do it now
-    runCommand(item.text);
+    runCommand(item.text, "ai");          // the AI's command//# By the ai, while player imitates the ai's speech
   } else {                              // 4. text → show it, start the countdown
     say(item.text);
     waitLeft = item.text.length / CHARS_PER_SECOND;

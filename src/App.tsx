@@ -35,7 +35,7 @@ function App() {
     </Canvas>
     <input className="commandBox" onKeyDown={(e)=>{
        if (e.key === "Enter") {
-    if (runCommand(e.currentTarget.value)) {   // only clear it if the command worked
+    if (runCommand(e.currentTarget.value, "you")) {   // only clear it if the command worked
       e.currentTarget.value = "";
     }
   }

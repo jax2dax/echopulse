@@ -49,7 +49,7 @@ export function update(dt: number) {
 }
 //box1, spin, 3
 export function command
-(id: string, action: string, value: number, duration?:number, by: "ai" | "you") {
+(id: string, action: string, value: number, duration: number | undefined, by: "ai" | "you") {
   // if action is "spin", store value under id in the spins Map
   if(objects.has(id) === false) {
     console.warn(`Unknown object ID: ${id}`);

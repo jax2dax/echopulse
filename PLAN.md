@@ -306,6 +306,56 @@ The cost figures are estimates from current pricing, not measured. "How alive wh
 
 ---
 
+## ⭐⭐⭐ Command language v2 (confirmed by eval, 2026-12-21)
+
+Everything builds on this shape, so it was **tested against the real model** before building on it.
+
+### The shape
+
+```
+[~? target verb value? key=value key=value ...]
+```
+
+| Part | Rule | Examples |
+|---|---|---|
+| `~` (optional) | **Background channel**: fire immediately, not anchored to words | `[~weeds1 sway amount=0.3]` |
+| **target** | an id, a part path, a **group** (`@tag`), or `camera` / `scene` / `self` | `cake1`, `tower1.top`, `@food`, `camera` |
+| **verb** | what to do, lowercase | `create`, `move`, `paint`, `spin`, `explode` |
+| **value** (optional) | **at most ONE** unlabeled value, the verb's obvious one, right after the verb | `create box`, `spin 4` |
+| **key=value** | everything else is **labeled**, **any order**, no spaces around `=` | `at=0,1,0 over=2s color=pink` |
+
+**Value forms:** number `4`, `-2.5` · vector/list with commas, no spaces `0,1,0`, `food,party` · time `2s`, `500ms` (a **bare number = seconds**) · angles in **degrees** (the engine converts) · color `pink` or `#ffd700` · **random range** `3..4` · text with spaces in quotes `name="birthday party"`.
+
+**Reserved characters:** `[` `]` never inside a command. `{` `}` `;` reserved for routines (compound loops). Fenced code blocks reserved for the code level.
+
+**Why `key=value` (not `at 0 1 0`):** each token says by itself whether it's a label (`=`) or the one unlabeled value, so the parser needs **no list of known keys**. New verbs and keys never require parser changes. Values that look like words can't be mistaken for keys. Bad shapes are rejected with a clear reason (two unlabeled values, duplicate key, unbalanced quotes), and those reasons go back to the AI as feedback.
+
+**The pipeline:** text → `parseCommand` (checks **shape**, produces a `Command`) → `execute(command, by)` in the engine (each verb checks its own **meaning**). The `Command` type is the contract between departments:
+```ts
+type Command = { background: boolean; target: string; verb: string; main?: string; options: Record<string, string> };
+```
+
+### Eval results (gpt-4o-mini, the smallest current model, 7 scene prompts)
+
+- **Run 1:** 17/18 parsed. The 1 failure was **an inconsistent spec** (my camera line had no verb, and the model copied it exactly).
+- **Run 2:** 46/47 (98%). The 1 failure was **a parser bug** (quoted text after `key=`), now fixed.
+- The model used **background `~`, random ranges (`over=2..4s`), relative moves (`nudge by=0,2,0`), groups (`@food`) and the camera** correctly without extra coaching.
+- Spec cost about 520 input tokens per request (cacheable later).
+
+**Lessons:** (1) the model follows the spec exactly, so **the spec must be perfectly consistent**. (2) **Missing verbs cause improvisation**: with no text verb it wrote `paint to="Welcome Home"`, and with no orbit it wrote `camera rotate to=0,0,360`. Vocabulary gaps should be filled, and unknown verbs reported back.
+
+### Decisions the eval forced
+
+1. **Units optional:** `over=2` = 2 seconds; sizes accept a single number (`size=0.2`) or a vector.
+2. **Batch creation + group variation = leverage.** "A forest where each tree sways differently" took **19 commands / 480 output tokens** (9 creates + 9 sways). It should take **two**:
+   ```
+   [tree create cylinder count=9 spread=grid area=6,6 size=0.2,1..1.5,0.2 color=brown tags=tree]
+   [~@tree sway amount=0.2..0.4 speed=0.9..1.2]
+   ```
+   `count=` creates numbered ids (`tree1…tree9`) with the tag. A **random range on a group gives each member its own value**, so "each a little different" comes for free.
+3. **Vocabulary to add early:** `text` (signs, labels), `orbit` (camera circling), `count=`/`spread=` on create.
+4. **Acting on things that don't exist** (run 2 exploded a building it never created) → the engine rejects and **reports back**, so the feedback loop matters.
+
 ## ⭐⭐⭐ Core rule: the engine decides nothing (decided 2026-12-21)
 
 **The engine is physics, body and instruments. The AI makes every decision.** If the engine directed, the AI would be a remote control again.
