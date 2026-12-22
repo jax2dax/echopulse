@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
-// The registry: ID → live 3D object. Lives in RAM while the tab is open.
-const objects = new Map<string, THREE.Object3D>();
+// Everything that exists in the world, by ID. Grows with the engine (tags now; tracks, parts, recipes later).
+type Entity = { id: string; object: THREE.Object3D; tags: Set<string> };
+const entities = new Map<string, Entity>();
 
 // ID → spin speed (radians/second, 1 ≈ 57°/s). Set by commands, applied every frame.
 
@@ -13,14 +14,14 @@ const timers = new Map<string, number>();
 // The diary: every command that actually FIRED, in order, with when and who.
 type Action = { time: number; by: "ai" | "you" | "engine"; id: string; action: string; value: number; duration?: number };
 const actionLog: Action[] = [];
-export function register(id: string, object: THREE.Object3D) {
-  objects.set(id, object);
+export function register(id: string, object: THREE.Object3D, tags: string[] = []) {
+  entities.set(id, { id, object, tags: new Set(tags) });
 }
 
 // "Forget this name." Called when the object leaves the world.
 export function unregister(id: string) {
-  objects.delete(id);
-  spins.delete(id); 
+  entities.delete(id);
+  spins.delete(id);
   timers.delete(id);
 }
 
@@ -28,9 +29,9 @@ export function unregister(id: string) {
 export function update(dt: number) {
 
   for (const [id, speed] of spins) {
-    const obj = objects.get(id);
-    if (obj) {
-      obj.rotation.y += speed * dt;
+    const entity = entities.get(id);
+    if (entity) {
+      entity.object.rotation.y += speed * dt;
     }
   }
 //# kill action based on timer
@@ -51,7 +52,8 @@ export function update(dt: number) {
 export function command
 (id: string, action: string, value: number, duration: number | undefined, by: "ai" | "you") {
   // if action is "spin", store value under id in the spins Map
-  if(objects.has(id) === false) {
+  const entity = entities.get(id);
+  if (!entity) {
     console.warn(`Unknown object ID: ${id}`);
     return;
   }
