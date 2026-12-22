@@ -40,6 +40,7 @@ These came out of discussion and match the vision. They can still change.
 - **Bodies: approach D.** A small set of standard skeletons, with body shapes generated per creature.
 - **$0 asset budget.** No paid assets. 3D matter comes mainly from generators (code) and free CC0 packs.
 - **Unspecified means default.** Anything the AI doesn't specify is filled from a default pool. Specific variants only appear when asked for.
+- ⭐⭐⭐ **The engine decides nothing.** Full power from the start, fine control at every level, plain defaults; every creative decision is the AI's. The owner tunes spending and quality with **gears**. See "Core rule" below.
 - ⭐ **Commands are timed by meaning, not by the model's clock.** The model has no clock; it plans by order and meaning. During speech, commands fire when *playback* reaches them (A). Commands can carry an engine-run duration (B). Timestamped timelines are only for silent life (C).
 
 ---
@@ -304,6 +305,41 @@ The cost figures are estimates from current pricing, not measured. "How alive wh
 - Less thinking before the Director's first token.
 
 ---
+
+## ⭐⭐⭐ Core rule: the engine decides nothing (decided 2026-12-21)
+
+**The engine is physics, body and instruments. The AI makes every decision.** If the engine directed, the AI would be a remote control again.
+
+- **Film director:** every director gets the same physics; the films differ because of the **decisions**.
+- **Piano:** the same full-quality piano for a beginner and a concert pianist. It never picks notes. The music comes from the player, and a beginner-only piano would cap the pianist.
+
+| Engine (laws, body, instruments) | AI (every decision) |
+|---|---|
+| Gravity, pushes, bounces, collisions | **Whether** something happens at all |
+| Draws whatever exists, as fast as the computer allows | **What** exists; **where, when, how strong, which direction** |
+| Applies one rule to every piece, every frame | **Which** parts break, which stay; look, mood, style |
+| **Never adds anything nobody asked for** | Camera, slow motion, timing, story, **why** |
+
+**Rules:**
+1. **Full power from the start.** The engine is never the limit on a good director.
+2. **Fine control at every level.** Coarse (`[building1 explode force 8]`) *and* fine (`[tower1.floor2 crack west]`, `[tower1 lean west 5 for 2s]`, `[camera slowmo 0.3]`, `[tower1.top break off]`, code). Weak models use it coarsely; strong models go as fine as they want. **Switching models changes who decides, not how much power there is.**
+3. **Physics is calculation, not direction.** Where a brick lands = one rule applied to every brick every frame (push away from center ÷ distance², gravity `speed.y −= 9.8 × dt`, move `position += speed × dt`, bounce, settle), the same pattern as the spin loop. A physics library (Rapier, free) handles collisions.
+4. **Plain defaults.** Unspecified details get plain defaults (the defaults rule), so a simple `[cake on a table]` gives a plain cake on a plain table. Richness comes only from what the model specifies.
+
+### ⭐ Gears: the owner's dials (to build later)
+
+The owner (not the AI, not the engine) gets **gears** to control **spending** and **fine-tune the outcome**. Gears set limits and quality; they never make creative decisions.
+
+| Gear (examples) | Controls |
+|---|---|
+| **Model per role** (director / workers) | Intelligence vs cost vs speed |
+| **Token / cost budget** per reply, per hour, while idle | Spending (incl. the "alive while alone" dial) |
+| **Detail level**: max particles, max physics bodies, effect quality | Outcome richness vs computer load (keep 60 fps) |
+| **Worker count** (parallel builders/animators) | How much detail can be produced at once |
+| **Report / history size** | Input tokens per request (memory vs cost) |
+| **Playback speed** | How fast speech (and anchored commands) play |
+
+The AI should be **told** its current gears (e.g. "detail budget: medium"), so it directs within them instead of being silently cut off.
 
 ## ⭐ Scaling with model capability (decided 2026-12-21)
 

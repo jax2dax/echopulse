@@ -10,6 +10,9 @@ const spins = new Map<string, number>();
 // ID → seconds left. For actions given a duration ("for 2s"); the engine stops them at 0.
 const timers = new Map<string, number>();
 // "Remember this object under this name."
+// The diary: every command that actually FIRED, in order, with when and who.
+type Action = { time: number; by: "ai" | "you" | "engine"; id: string; action: string; value: number; duration?: number };
+const actionLog: Action[] = [];
 export function register(id: string, object: THREE.Object3D) {
   objects.set(id, object);
 }
@@ -30,21 +33,23 @@ export function update(dt: number) {
       obj.rotation.y += speed * dt;
     }
   }
-//#
+//# kill action based on timer
   for (const [id, left] of timers) {
   const remaining = left - dt;
   if (remaining <= 0) {   /// Has it run out?
     spins.delete(id);      //If yes, stop the action: remove the spin, so the box stops turning.
     timers.delete(id);      //and throw away the timer, since it's finished
+    actionLog.push({ time: Date.now(), by: "engine", id, action: "spin", value: 0 }); //log since egnine stopped it on its own
   } else {
     timers.set(id, remaining);    // If no, save the smaller number so next frame continues from it
   }
+  
 }
 
 }
 //box1, spin, 3
 export function command
-(id: string, action: string, value: number, duration?:number) {
+(id: string, action: string, value: number, duration?:number, by: "ai" | "you") {
   // if action is "spin", store value under id in the spins Map
   if(objects.has(id) === false) {
     console.warn(`Unknown object ID: ${id}`);
@@ -57,6 +62,7 @@ if(action === "spin") {
   }  else {
     timers.delete(id);          // no duration → cancel any old timer
   }
+  actionLog.push({ time: Date.now(), by, id, action, value, duration }); //either ai or me
 }
 else{
   console.warn(`Unknown action: ${action}`);
