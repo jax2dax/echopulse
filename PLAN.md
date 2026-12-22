@@ -10,9 +10,11 @@
 |---|---|
 | **Phase** | **Building.** First working pipeline: the AI acts in its world (see [ARCHITECTURE.md](ARCHITECTURE.md)). |
 | **Last updated** | 2026-12-21 |
-| **Next step** | Build the **playback clock** (timing mode A): a queue plus a player that reveals speech as subtitles at speaking pace and fires commands when playback reaches them. |
+| **Next step** | **Conversation memory** (history with roles), then the **world report** with timestamps (perception). Mode B durations are done. |
 
 ### Progress log
+
+- **2026-12-21 (later):** Playback clock built (queue + countdown player + on-screen subtitles): words and world in sync. Added **compound loops (routines)** to the plan, and a new section, **Scaling with model capability**: two command channels (anchored / background), higher-level commands (loops → routines → code) so intelligence has leverage, a director/worker hierarchy with parallel workers, the world (not the model) as memory, and a model eval before choosing models. Next: durations (mode B), then conversation memory + timestamps.
 
 - **2026-12-21:** ⭐ **Decided the timing model for commands** (see "Timing: how sync works"): word-anchored by default (A), optional engine-timed durations (B), and timestamped timelines for silent life (C). Found the problem live: `[box1 spin 4] … [box1 spin 0]` fired about 0.2 s apart because commands fire at *generation* speed.
 - **2026-12-20/21:** First build. Vite + R3F + TypeScript app; engine (registry, intentions, frame loop); command box; Node server with streaming; Vite proxy; stream parser (`feed`) that separates speech from commands; model adapters (fake, OpenAI) behind one `streamReply()` socket; first introduction (system prompt). **The AI now moves `box1` by itself.** Learned: models narrate instead of acting until told "only signals change the world" and shown GOOD/BAD examples.
@@ -165,6 +167,7 @@ The engine is the body's physics, not a second brain. It makes no choices.
 - **Cause and effect stays in the AI's head.** It blows on the candles, so it turns the flames off: `candle.1-3.flame off`. The engine doesn't simulate it.
 - **Emotion shows through loops.** Switching `chest loop breathe slow` to `breathe fast` is the AI expressing a state.
 - **Small, general vocabulary.** A handful of loop types (sway, breathe, swish, bob, pulse, flicker, spin, twitch) plus parameters (size, speed, frequency) work on any part of any object. The vocabulary and its rules are given in the first introduction and cached.
+- **Compound loops (routines), decided 2026-12-21, build later.** A loop isn't always a simple back-and-forth. It can be a **sequence of steps repeated**, with **random timing**. Example: fish around the orca dive down, wiggle their tails left/right, launch back up, and repeat every **random 3–4 s**. Draft shape: `[fish1 loop every 3-4s: dive 2, tail wiggle 3 for 1s, rise 2]`. A routine = list of steps (each a moment, possibly with a `for Xs` duration) + a repeat interval (fixed, or a random range via `Math.random`). It builds on durations (mode B) and engine-side countdowns.
 - **Irregularity is a parameter the AI controls.** The default is organic (slight natural variation, not metronome-regular), but the AI can choose otherwise.
 
 Example: a horse sleeping in a meadow, with nobody prompting it.
@@ -299,6 +302,58 @@ The cost figures are estimates from current pricing, not measured. "How alive wh
 - Placeholders to hide build time.
 - The voice buffer: speech is slower than generation, which leaves free build time.
 - Less thinking before the Director's first token.
+
+---
+
+## ⭐ Scaling with model capability (decided 2026-12-21)
+
+**Goal:** a stronger model must produce a **richer world** (more detail, better scenes, whole cities, varied duels), not just nicer words. The architecture has to give extra capability somewhere to go.
+
+### What differs between models, and what it buys
+
+| Dimension | What it buys in the world |
+|---|---|
+| **Output speed** (tokens/s) | More commands per second of speech: gills, eyes, weeds *while* it talks |
+| **Time to first token** | How fast the world reacts when the user speaks |
+| **Reasoning** | Sensible varied duels, cities that make sense, consistent stories, spatial sense |
+| **Format reliability** | Fewer broken commands; acts instead of narrating (seen: a small model narrated) |
+| **Long-context tracking** | Keeps hundreds of objects straight; doesn't invent IDs |
+| **Vision** | Sees its own world (screenshots) and judges quality |
+| **Cost** | How alive it can afford to be |
+
+**Bigger usually means smarter but slower.** Speed, reasoning and reliability don't come together, so each part of the system gets the model that fits its job.
+
+### Five design rules
+
+1. **Use the speed headroom.** Speech uses ~4 tokens/s; models write many times faster (measure). The surplus becomes world detail.
+2. **Two command channels.**
+   - **Anchored:** tied to words; goes through the playback queue (`[orca dive 60]` on "dive deep").
+   - **Background:** not tied to any word (weeds, gills, eyes, ambient fish); goes **straight to the engine** when written.
+   Syntax for marking background commands is open.
+3. **Higher-level commands give intelligence leverage.** Speed = more detail per second; **intelligence = more world per token.** The protocol must offer higher levels so a smart model can use them:
+   `moment → loop → routine (compound loop, random timing) → code (a generator: a city street, a duel choreography)`.
+   Duels and cities are **not** pre-made loops. They come from the model's live directing (each move a fresh command) and from generators it writes.
+4. **Hierarchy with parallel workers.**
+   ```
+   DIRECTOR  (strongest model)   story, staging, decisions, consistency
+       ▼
+   WORKERS   (fast, cheap, several in PARALLEL)   fish routines, duel moves, city blocks, detail
+       ▼
+   ENGINE    (code)   executes everything, every frame
+   ```
+   Capacity grows by adding workers, not only by one model writing faster. (Extends the Director/Builder split.)
+5. **The world is the memory, not the model.** The registry is the truth: unknown IDs are rejected **and reported back**. Perception summarizes the world each turn. Later, the AI can **query** its world ("what's near the orca?") instead of recalling. A weaker model **degrades gracefully** (less detail, rejected commands) instead of corrupting the world.
+
+### What a weaker model looks like
+
+- **Slow:** the player finds the queue empty, so speech stalls between sentences.
+- **Unreliable:** rejected commands, narrating instead of acting.
+- **Loses track:** non-existent IDs, forgets what's running (the engine catches it).
+- **Weak reasoning:** repetitive duels, nonsensical layouts.
+
+### Choosing models: measure (an eval)
+
+Same prompts to each candidate, scoring: **time to first token, output tokens/s, % valid commands, acts vs narrates, cost per reply.** Choose per role (director vs worker) from the numbers.
 
 ---
 

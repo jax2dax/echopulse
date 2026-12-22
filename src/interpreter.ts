@@ -3,20 +3,39 @@ import { command } from "./engine";
 // Understand one command like "box1 spin 2" and run it.
 // Returns true if it worked, false if the text was bad.
 //# UNnderstands the command: Parse 
+// Accepts "id action value" or "id action value for Ns".
 export function runCommand(text: string): boolean {
   const parts = text.trim().split(/\s+/);
-  // ...your two checks, but each one does `return false;` instead of `return;`
-  // ...then call command(...) and `return true;`
-   if(parts.length !== 3) {
-          console.error("Invalid command. Expected 3 parts: id action value");
-          return false;
-        }
-        if(parts[2] == undefined || isNaN(Number(parts[2]))) {
-          console.error("Invalid value. Expected a number.");
-          return false;
-        } 
-        command(parts[0],parts[1], Number(parts[2]));
-        return true;
+
+  // 1. Only 3 or 5 parts are allowed.
+  if (parts.length !== 3 && parts.length !== 5) {
+    console.error("Invalid command. Expected: id action value [for Ns]");
+    return false;
+  }
+
+  // 2. The value must be a number.
+  if (isNaN(Number(parts[2]))) {
+    console.error("Invalid value. Expected a number.");
+    return false;
+  }
+
+  // 3. Optional duration: "for 2s" → 2
+  let duration: number | undefined = undefined;           // starts as "no duration"
+  if (parts.length === 5) {
+    if (parts[3] !== "for" || !parts[4].endsWith("s")) {
+      console.error("Invalid duration. Expected: for <number>s");
+      return false;
+    }
+    duration = Number(parts[4].slice(0, -1));             // "2s" → "2" → 2  (5 parts = index 0..4)
+    if (isNaN(duration) || duration <= 0) {
+      console.error("Invalid duration. Must be a positive number of seconds.");
+      return false;
+    }
+  }
+
+  // 4. All checks passed. Only NOW run it (with the duration, if any).
+  command(parts[0], parts[1], Number(parts[2]), duration);
+  return true;
 }
 
 //BUFFER

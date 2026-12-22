@@ -54,7 +54,7 @@ QUEUE           WAITS:   complete items in order  [text][command][text][command]
     ▼
 play(dt)        TIMES:   every heartbeat; a countdown says "not yet" while text is being read
     │                    (timer = characters ÷ 15 per second)
-    ├──▶ say("See, it's spinning.")        → text channel (console now, subtitles/voice later)
+    ├──▶ say("See, it's spinning.")        → on-screen subtitles (voice later)
     │
     ▼
 runCommand("box1 spin 2")   UNDERSTANDS:  splits it and checks it's valid
@@ -71,9 +71,9 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 | `feed(piece)` | interpreter.ts | **Sort** the stream: speech vs commands, and **push** complete items onto the queue. Holds incomplete commands in a buffer until the rest arrives. | ✅ |
 | `queue` | interpreter.ts | Complete items (`{kind: "text" \| "command", text}`) **waiting their turn**, in order | ✅ |
 | `play(dt)` | interpreter.ts, called every frame from Scene.tsx | **Time** it: hands out the next item when the countdown (`waitLeft`) reaches 0. Text sets the countdown to `length ÷ 15`. Commands fire immediately. | ✅ |
-| `say(text)` | interpreter.ts (private) | The **text channel**: console now, subtitles/voice later. Commands never appear here. | ✅ |
+| `say(text)` | interpreter.ts (private) | The **text channel**: appends each fragment to the on-screen `#subtitles` (direct DOM, not React state). Voice later. Commands never appear here. | ✅ |
 | `startStream()` / `endStream()` | interpreter.ts | Reset the buffer **and queue** at the start of a reply; warn about an unfinished command at the end | ✅ |
-| `runCommand(text)` | interpreter.ts | **Understand** one command: split it, check its **shape** (3 parts, number at the end) | ✅ |
+| `runCommand(text)` | interpreter.ts | **Understand** one command: split it, check its **shape** (`id action value` or `id action value for Ns`) | ✅ |
 | `command(id, action, value)` | engine.ts | **Store** the intention after checking its **meaning** (known object? known action?) | ✅ |
 | `update(dt)` | engine.ts | **Do** it: every frame, apply every stored intention, scaled by `dt` | ✅ |
 
@@ -103,6 +103,7 @@ Bad input is rejected, never crashes the world. Later these warnings become feed
 |---|---|---|
 | `objects` | ID → `THREE.Object3D` | **The registry:** what exists in the world right now, by name |
 | `spins` | ID → number (rad/s) | **Intentions:** what each object should be doing |
+| `timers` | ID → seconds left | **Durations (mode B):** counted down every frame; at 0 the action stops by itself |
 
 Both live in RAM (lost on refresh). Neither is exported: other files go through `register`, `unregister` and `command`.
 
