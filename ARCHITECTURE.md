@@ -76,7 +76,10 @@ update(dt)                  (engine, every frame)  EXECUTES:  box1.rotation.y +=
 | `say(text)` | interpreter.ts (private) | The **text channel**: appends each fragment to the on-screen `#subtitles` (direct DOM, not React state). Voice later. Commands never appear here. | ✅ |
 | `startStream()` / `endStream()` | interpreter.ts | Reset the buffer **and queue** at the start of a reply; warn about an unfinished command at the end | ✅ |
 | `runCommand(text, by)` | interpreter.ts | parse (SHAPE, via `parseCommand` in command.ts) → `execute`; logs the rejection reason | ✅ |
-| `execute(cmd, by)` | engine.ts | Verb table lookup → `select(target)` (id or `@tag`) → the verb checks MEANING and stores intentions; one diary entry per command; returns an error reason or null | ✅ |
+| `execute(cmd, by)` | engine.ts | `actionsByName` lookup (`create` skips the target check: it doesn't exist yet) → `select(target)` (id or `@tag`) → the verb checks MEANING and stores intentions; one diary entry per command; returns an error reason or null | ✅ |
+| `create` (in `actionsByName`) | engine.ts | Builds a shape (box/sphere/cylinder/cone/plane) with color, position, size, tags; adds it to the world; registers it | ✅ |
+| `setWorld(scene)` | engine.ts | Gives the engine the real THREE.Scene so it can add objects | ✅ |
+| `describeWorld()` | engine.ts | Perception: one line per entity (shape, color, tags, bottom, size, spin), measured with Box3. Sent with every chat message; the server adds it to the instructions as WORLD NOW (never stored in history) | ✅ |
 | `select(target)` | engine.ts | `"box1"` → [box1], `"@box"` → every entity with that tag (tag index, no scan) | ✅ |
 | `update(dt)` | engine.ts | **Do** it: every frame, apply every stored intention, scaled by `dt` | ✅ |
 
@@ -128,7 +131,7 @@ box removed   (cleanup)   ── unregister("box1") ──────▶  forge
 
 - React only says **when** things appear, disappear, and when a frame happens.
 - All behavior lives in the engine. Commands go straight to it, never through React state, so there are no re-renders.
-- Objects the AI creates later will be made **by the engine itself**, so they won't need this `useEffect` dance.
+- Objects the AI creates are made **by the engine itself** (`create`: Three.js geometry + material → `world.add` → `register`). Scene.tsx hands the engine the scene once via `setWorld(scene)` (from `useThree()`).
 
 ---
 

@@ -10,7 +10,7 @@
 |---|---|
 | **Phase** | **Building.** First working pipeline: the AI acts in its world (see [ARCHITECTURE.md](ARCHITECTURE.md)). |
 | **Last updated** | 2026-12-21 |
-| **Next step** | **Conversation memory** (history with roles), then the **world report** with timestamps (perception). Mode B durations are done. |
+| **Next step** | **D. model eval**: same build requests through several models, scored, to see what a better model changes. Then weave commands into speech, `beside=`/`under=`. Done: memory, durations, language v2, entities/groups, verb table, `create`, ground + bottom placement (B), `on=` stacking (A), perception (C). |
 
 ### Progress log
 

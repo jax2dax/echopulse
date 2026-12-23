@@ -8,7 +8,7 @@ if (!process.env.OPENAI_API_KEY) {
 console.log("✅ OpenAI key loaded");
 const PORT = 3003;
 
-//#memory
+//#memory //
 type Message = { role: "user" | "assistant"; content: string; time: number };
 const history: Message[] = [];
 const server = http.createServer(async (req, res) => {
@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
     // 1. collect the body and unpack it
     let body = "";
     for await (const chunk of req) body += chunk;
-    const { message } = JSON.parse(body);
+    const { message, world } = JSON.parse(body);
      // 3. remember what the person said (BEFORE asking the model)
     
 
@@ -31,17 +31,30 @@ const server = http.createServer(async (req, res) => {
       res.end("message must be non-empty text");
       return;
     }
+    // PERCEPTION: the browser's snapshot of the world. Optional, must be text, capped in size.
+    // NOT saved in history: only the CURRENT world matters, old snapshots would pile up.
+    const worldNow = typeof world === "string" ? world.slice(0, 8000) : "(unknown)";
+    const instructions = INTRODUCTION + "\n\nWORLD NOW (this is the truth; it may differ from what you remember)\n" + worldNow;
+
     //# the coming message frmo the browser saved to the history array
     history.push({ role: "user", content: message, time: Date.now() });
     // 3. stream the model's reply back, same as before
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     let fullReply = ""; //collect the models answer(pieces) for every request
-    for await (const piece of streamReply(INTRODUCTION, history)) {
-      fullReply += piece;   // remember the model's reply (AFTER asking it)
-      res.write(piece);
+    // try/catch: if the model call fails (network blip, rate limit, bad key...), DON'T let the
+    // error crash the whole server. Catch it, log it, tell the browser, and keep running.
+    try {
+      for await (const piece of streamReply(instructions, history)) {
+        fullReply += piece;   // remember the model's reply (AFTER asking it)
+        res.write(piece);
+      }
+      //# push the models full answer per cycle to the history array
+      history.push({ role: "assistant", content: fullReply, time: Date.now() });
+    } catch (error) {
+      console.error("❌ model call failed:", error instanceof Error ? error.message : error);
+      if (fullReply) history.push({ role: "assistant", content: fullReply, time: Date.now() }); // keep what it did say
+      res.write(" (The connection to my mind dropped. Try again.)");  // no [ ], or feed() would read it as a command
     }
-    //# push the models full answer per cycle to the history array
-    history.push({ role: "assistant", content: fullReply, time: Date.now() });
     res.end();
   }
 else {

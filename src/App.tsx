@@ -2,13 +2,14 @@ import { Canvas } from "@react-three/fiber";
 import { Suspense } from "react";
  import Scene from "./Scene";
 import{ feed, startStream, endStream , runCommand} from "./interpreter";
+import { describeWorld } from "./engine";
 
 //main part , takes the ais token stream response, and extracts command
 async function talk(message: string) {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers:{ "Content-Type": "application/json"},
-    body: JSON.stringify({message})
+    body: JSON.stringify({ message, world: describeWorld() })   // the words + a fresh snapshot of the world
   });     // ask the server, via the proxy
 
 
