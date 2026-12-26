@@ -1,4 +1,4 @@
-import { streamReply } from "./models/openai.ts";
+import { streamReply ,type Effort} from "./models/openai.ts";
 import { INTRODUCTION } from "./introduction.ts";
 import { parseCommand } from "../src/command.ts";
 import * as THREE from "three";
@@ -55,7 +55,7 @@ function scoreWorld() {
 }
 
 
-async function runOne(model: string, request: string) {
+async function runOne(model: string, request: string, effort?: Effort) {
     clearWorld();
     // a world with no screen: the same starting world we describe in WORLD
     setWorld(new THREE.Scene());
@@ -65,10 +65,14 @@ async function runOne(model: string, request: string) {
     //--
     const start = Date.now();
     let reply = "";
+    let firstWord = 0;
     // TODO: loop over streamReply(INTRODUCTION + "\n\n" + WORLD, [{ role: "user", content: request }], model)
     //       and add every piece to reply
-    const testPieces = streamReply(INTRODUCTION + "\n\n" + WORLD, [{ role: "user", content: request }], model);
+    const testPieces = streamReply(INTRODUCTION + "\n\n" + WORLD, [{ role: "user", content: request }], model, effort);
     for await (const piece of testPieces) {
+        if(firstWord===0){
+          firstWord =(Date.now() - start) / 1000; //this doesnt make sense
+        }
         reply += piece;
     }
     const seconds = (Date.now() - start) / 1000;
@@ -96,7 +100,7 @@ async function runOne(model: string, request: string) {
     console.log(`commands: ${found.length}, unparseable: ${bad}, rejected: ${rejected}`);
     console.log(describeWorld());
     const scores = scoreWorld();
-         return { model, request, seconds, commands: found.length, unparseable: bad, rejected, ...scores, reply };
+         return {  model: effort ? `${model} (${effort})`:model, request, seconds, commands: found.length, unparseable: bad, rejected, ...scores, reply,firstWord };
          
 }
 //await runOne("gpt-4o-mini", "build a snowman");
@@ -104,16 +108,22 @@ async function runOne(model: string, request: string) {
     
 const MODELS = ["gpt-4o-mini", "gpt-5.4-mini", "gpt-5.5"];
 const REQUESTS = ["build a snowman", "a table with a cake on it", "a small house", "a tree", "show me something you like"];
+const SETUPS: { model: string; effort?: Effort }[] = [
+    { model: "gpt-5.5" },                    // default thinking (what we ran before)
+    { model: "gpt-5.5", effort: "low" },
+];
 
 const results = []; 
-for(const model of MODELS){
+for(const modEffortCombo of SETUPS){
+
   for(const request of REQUESTS){
-    results.push(await runOne(model,request))
+    results.push(await runOne(modEffortCombo.model,request,modEffortCombo.effort))
   }
 }
 // the table (without the long replies, they don't fit)
 console.table(results.map(({ reply, ...row }) => row));
 
+//#Export it
 // save: one file per run (history) + latest.json (what the viewer opens)
 mkdirSync("public/evals", { recursive: true });
 const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");   // 2026-12-25T14-03-11
@@ -122,9 +132,9 @@ writeFileSync(`public/evals/${stamp}.json`, json);
 writeFileSync("public/evals/latest.json", json);
 console.log(`saved public/evals/${stamp}.json`);
 
-/* EXPORt */
 //
 
+// TODO: change the outer loop to go over SETUPS, and call runOne(setup.model, request, setup.effort)
 /*that is only for the 3d objects wh are not rotated, or have irregular shapes, how about that...huh..
  */
 /*

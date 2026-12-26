@@ -9,10 +9,12 @@
 | | |
 |---|---|
 | **Phase** | **Building.** First working pipeline: the AI acts in its world (see [ARCHITECTURE.md](ARCHITECTURE.md)). |
-| **Last updated** | 2026-12-21 |
-| **Next step** | **D. model eval**: same build requests through several models, scored, to see what a better model changes. Then weave commands into speech, `beside=`/`under=`. Done: memory, durations, language v2, entities/groups, verb table, `create`, ground + bottom placement (B), `on=` stacking (A), perception (C). |
+| **Last updated** | 2026-12-26 |
+| **Next step** | ⭐ **Direction first, motion v1** (see "Direction first" below): `move` (paths, relative targets, timing, easing, auto-facing), then turn around pivots, appear/disappear, shake/bob, camera, attach. Then the viewer plays runs over time with path trails, and evals use conversational questions (orca, forest, recipe). Done: memory, durations, language v2, entities/groups, verb table, `create`, ground + bottom placement, `on=` stacking, perception, eval harness (save + viewer + first word + reasoning effort). |
 
 ### Progress log
+
+- **2026-12-26:** ⭐⭐⭐ **Course correction: direction, not object building.** The first evals asked for objects ("build a snowman", "a small house") and scored the final frozen scene. The creator pointed out this measures a mesh generator, which this project is not. The core is **directing a live explainer while answering fully** (see VISION.md, "Clarified 2026-12-26"). Rewrote the introduction (talker and director, full answers; waiting for review). Eval findings so far: gpt-5.5 at default reasoning waits **3.7–8.5 s before its first word** (silent thinking), but at **`effort: low` only 1.1–2.5 s** with similar build quality. gpt-5.4-mini is the fastest (0.7–1.5 s total); gpt-4o-mini invents unknown shapes. The floating/overlap scores give false positives (side-attached windows, petals, a door set into a wall).
 
 - **2026-12-21 (later):** Playback clock built (queue + countdown player + on-screen subtitles): words and world in sync. Added **compound loops (routines)** to the plan, and a new section, **Scaling with model capability**: two command channels (anchored / background), higher-level commands (loops → routines → code) so intelligence has leverage, a director/worker hierarchy with parallel workers, the world (not the model) as memory, and a model eval before choosing models. Next: durations (mode B), then conversation memory + timestamps.
 
@@ -41,6 +43,7 @@ These came out of discussion and match the vision. They can still change.
 - **$0 asset budget.** No paid assets. 3D matter comes mainly from generators (code) and free CC0 packs.
 - **Unspecified means default.** Anything the AI doesn't specify is filled from a default pool. Specific variants only appear when asked for.
 - ⭐⭐⭐ **The engine decides nothing.** Full power from the start, fine control at every level, plain defaults; every creative decision is the AI's. The owner tunes spending and quality with **gears**. See "Core rule" below.
+- ⭐⭐⭐ **A director, not a mesh generator (2026-12-26).** The AI answers fully, like any assistant, and directs its world like a live explainer video: camera, entrances, paths, transitions, timing. Choreography matters more than sculpting. Evals use conversational questions and are judged by watching the run play out over time.
 - ⭐ **Commands are timed by meaning, not by the model's clock.** The model has no clock; it plans by order and meaning. During speech, commands fire when *playback* reaches them (A). Commands can carry an engine-run duration (B). Timestamped timelines are only for silent life (C).
 
 ---
@@ -440,6 +443,68 @@ The AI should be **told** its current gears (e.g. "detail budget: medium"), so i
 ### Choosing models: measure (an eval)
 
 Same prompts to each candidate, scoring: **time to first token, output tokens/s, % valid commands, acts vs narrates, cost per reply.** Choose per role (director vs worker) from the numbers.
+
+---
+
+## ⭐⭐⭐ Direction first (decided 2026-12-26)
+
+### The layers of directing a thing (the AI controls all of them)
+
+A "swim" clip alone is not direction: it only answers *how the body wiggles*. Direction is everything around it.
+
+| Layer | Question it answers | Recipe example |
+|---|---|---|
+| **Where** (path) | from where, to where, through which points, in what arc | the macaroni box rises out of the cabinet and arcs to above the pan |
+| **When and how fast** | start moment, duration, easing | slow lift, quick swoop, soft stop |
+| **Facing** | front along the path, toward a target, or fixed | the box tilts toward the pan to "pour" |
+| **Relative to what** | positions described by other things, not raw numbers | "above pot1", "in front of the viewer" |
+| **Pivot** | the point it turns around | the cabinet door swings on its hinge, not its center |
+| **Attachment** | moves together with something | a box held in a "hand" |
+| **Body motion** | how the thing itself moves while traveling (clip, wave, wobble) | pan shake, orca tail wave |
+| **Transitions** | how things enter and leave | poof, grow, fade, sweep |
+| **Camera** | what the viewer sees, from where, how it moves | push in on the pan, pull back to the kitchen |
+
+**Design rule (the `on=` lesson applied to motion):** the AI states **intent as relationships** (above, toward, around, along, on its hinge), and **the engine does all the geometry**. The evals showed models choose well but get raw spatial math wrong.
+
+### Motion v1 (build order)
+
+1. **move**: to a point or a thing (with an offset like "above"), through waypoints, with duration and easing; the engine smooths waypoints into a curve, and the front faces along the path
+2. **turn**: around a pivot (hinge, corner, center)
+3. **appear / disappear**: poof, grow, fade
+4. **shake / bob / wobble**: small motions layered on top of everything else
+5. **camera**: move to, look at, follow, orbit; duration and easing
+6. **attach**: carry one thing with another
+
+Everything is tested on basic stand-in shapes first. The question being tested is direction, not looks.
+
+### Physics: three different things
+
+| | What it is | Examples |
+|---|---|---|
+| **Animation** (scripted) | the director decides where things go; nothing is simulated | orca swimming, pods swerving, camera, entrances |
+| **Simulation** (physics engine, Rapier) | set up, then gravity and collisions decide | falling, collapsing, bouncing |
+| **Effects** (particles) | many tiny pieces that *look* physical | splashes, bubbles, current rushing past, steam, glowing insects |
+
+Most of an explainer is animation plus effects. Real physics only runs when the AI decides something should fall or collide.
+
+### Assets: the walls the creator named, and the answers
+
+- **glTF has no mass.** mass = volume × density. The physics engine measures the volume (box, capsule or convex hull around the model). Density comes from the library index per category (animal ≈ 1000 kg/m³, wood ≈ 600, stone ≈ 2500).
+- **Scale is the bigger hidden problem:** downloaded models come in random sizes. The index stores the **real size**, and import resizes every model to it.
+- **"Nobody knows where the head is":** the index stores each model's **front direction, up direction, and named spots** (`head`, `tail`, `handle`, `lid hinge`). Import rotates models so every front faces the same way; then "face along the path" works, and `orca1.head` is a camera target.
+- **Most models are not animated or rigged.** The index records each model's **motion ability**:
+  - **rigged with clips**: the AI picks and blends clips (speed = playback rate) *while it directs the path*
+  - **bendable** (long bodies: whales, fish, tentacles, seaweed): a shader wave along the body, no rig needed
+  - **rigid**: moves as one piece (plus separate parts like doors or wheels)
+  - humanoids without a rig can be auto-rigged once at ingestion (e.g. Mixamo); **unrigged four-legged animals are the real wall**: they only enter the library if they come rigged
+- Without rigs, life comes from **path and timing** (most of what makes animation feel alive), banking into turns, bob, breathe, squash-and-stretch.
+- The AI is told what the library contains, like WORLD NOW, so it can adapt (the recipe example).
+
+### Seeing whether a path is good
+
+1. The viewer **plays a run over time** with subtitles, like a video.
+2. **Path trails:** every moving thing leaves a thin line, so the chosen curve is visible.
+3. Later: a judge model watches the run.
 
 ---
 

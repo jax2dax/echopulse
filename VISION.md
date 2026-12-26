@@ -63,3 +63,42 @@ The main model acts as a **director**. It builds the environment (trees, sea, bu
 - **Where directing ends and building begins:** rough intent (`cake: throw`) vs exact coordinates (`translate mesh 1 to x,y,z`).
 - **Where personality and model quality show up**, so two different AIs don't produce identical scenes.
 - **Self-perception:** how the AI comes to know and see what exists in its world.
+
+---
+
+## ⭐⭐⭐ Clarified 2026-12-26: a live director, not a mesh generator
+
+*Written after the creator saw the first model evals ("build a snowman", "a small house") and said they measured the wrong thing.*
+
+**This is not a mesh generator.** The AI is like talking to ChatGPT or Claude: it gives a **full, real answer** (the same kind of text it would give anywhere else), and while it speaks it **directs** its world, like a **viral explainer video, generated live, on the fly**. A perfectly sculpted house is nice to have. **Knowing what to do with the pieces is the main thing:**
+- when to move the camera, along what path, at what speed, zooming on which part
+- when to bring something into the scene, and how it enters
+- when to clear the stage, and how the transitions look
+- motion that feels physical: an orca accelerating means its tail beats faster, the water around it rushes past, splashes fly. Not `tail speed=fast`, but a whole physical feel.
+
+The result should look like **a very skilled illustration or animation made by a human**.
+
+**Different models make different directing choices, and that is the point.** For the same sentence one model might skip a visual because it isn't worth it (for example, not bothering to build a moon), another might pop trees in one by one while pulling the camera back and dimming the lights, another might switch to a first-person view and tilt down to the glowing ground. Skipping is a valid choice.
+
+### Example 1: orcas vs giant squid (the AI's words, with what the world does in brackets)
+
+> Orcas are among the fastest and most powerful swimmers in the ocean. *[a realistic orca appears, swimming]* When they accelerate *[it speeds up, its tail beats faster, the water current around it rushes faster: a whole physical feel]*, they can reach around 35–56 km/h *[maybe a human running at 35 km/h appears below it, for scale]*. Their muscular bodies, streamlined shape, and enormous tail flukes *[the human disappears; the camera zooms in and follows a path across specific parts of the body, one after another, showing their shape]* allow them to move with incredible force *[water splashes powerfully from the tail]*. When hunting *[one model: orcas slowly swerving in the dark; another: a new POV from the prey's side, a scared close-up of a penguin, before the orcas come in]*, they work together *[several orcas chasing, their paths crossing and swerving beautifully]*.
+>
+> Now, *[clears or hides things]* imagine an orca meeting a giant squid deep beneath the surface *[orca and squid swimming toward each other]*. Giant squids have enormous eyes, powerful tentacles and hooked arms *[close camera swerving and zooming onto each part as it is named]*. … Sperm whales, on the other hand, *[sperm whales enter gracefully]* are well-known predators of giant squid *[diving straight down to the squid's depth]*. Both animals are adapted to their environments *[orcas on the right; the camera drops fast and deep to show squid hunting]*, but they rarely meet *[maybe show the depth difference where each lives]*.
+
+### Example 2: bioluminescent forest
+
+> You know what I find fascinating? *[the AI's own chosen form, in close-up, vibrating as it talks, maybe a sphere growing spikes]* Imagine walking through a dense forest *[one model: a cinematic camera turn revealing a forest; another: trees popping in one by one while the camera pulls back and the lights dim]*, completely dark, no moonlight *[one model skips it, since building a moon isn't worth it; another uses a black sky with no lights]*, and then the ground beneath your feet starts glowing blue *[one model draws a separate puppet human; another goes first-person and slowly tilts the camera down]*. Tiny mushrooms on fallen trees give off an eerie light *[the forest lights up with blue mushrooms and glowing insects]*. … And the crazy part? This isn't fantasy. *[one model keeps the scene's natural motion going; another snaps the view toward the camera for a "realization" moment]* It's bioluminescence *[one skips; one slowly zooms in on the fungi under the trees]*.
+
+### Example 3: a recipe, using whatever the library has
+
+If someone asks for a recipe, the AI uses what it has:
+- **Utensils exist in the library:** it builds a kitchen out of simple shapes (a box room, a light bulb, boxes for cabinets, two stoves), puts the pan on the stove, shakes it now and then, adds steam to show cooking, swings a cabinet door open on its hinge, lifts a macaroni box out, floats it along an arc to the pan, and tilts and shakes it to "pour" (later, physics adds macaroni particles that vanish as they hit the pan).
+- **No utensils in the library:** it leaves out the shaking and puts its effort elsewhere. For example, it brings out the macaroni box and each ingredient, holds them up in front of the person as if explaining them in its hands, and poofs from one to the next with clean transitions, like a demonstration.
+
+**The AI decides how to adapt to what exists. The engine never does.**
+
+### What this means for the work
+
+- Evals ask **conversational questions** (orcas, forests, recipes), never "build X", and are judged by **watching the run play out over time**, not by the final frozen scene.
+- The next abilities are **direction verbs**: moving along paths, timing and easing, facing, pivots, attaching, enter/exit transitions, camera, small motions like shake and bob, then effects, lights, and assets.
