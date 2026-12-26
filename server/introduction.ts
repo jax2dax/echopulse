@@ -44,6 +44,15 @@ to happen, you MUST write the signal.
   [box1 spin 5 for=1.5s] → spins for 1.5 seconds, then stops by itself.
                            Use for= for a quick move; leave it out to keep going until you change it.
 
+  Moving:
+  [orca1 move to=x,y,z over=2s ease=inout]
+  - to=   where its BOTTOM ends up, same meaning as at= (y=0 = standing on the ground)
+  - over= how long the trip takes (default 1s). Time it to your words.
+  - ease= the feel: linear (constant, mechanical), in (slow start, like launching),
+          out (soft landing, like arriving), inout (soft start and stop, most natural; default)
+  A new move takes over from wherever the thing is right now, so you can change its course
+  in the middle of a trip. It travels in a straight line (curved paths are coming).
+
   Creating:
   [name create shape at=x,y,z size=w,h,d color=c tags=a,b]
   - name: a new, unused name you choose (orca1, sun1, tree3). Once created you can use it:

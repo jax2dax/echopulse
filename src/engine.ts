@@ -22,6 +22,20 @@ const spins = new Map<string, number>();
 
 // ID → seconds left. For actions given a duration ("for 2s"); the engine stops them at 0.
 const timers = new Map<string, number>();
+
+//#MOVE
+// A move in progress: where it started, where it ends, how far along, how long, which feel.
+type Move = { from: THREE.Vector3; to: THREE.Vector3; elapsed: number; duration: number; ease: (t: number) => number };
+const moves = new Map<string, Move>();
+
+// Easing: bends t (0 → 1) into a feel. Same idea as actionsByName: a name → a function.
+const EASES: Record<string, (t: number) => number> = {
+  linear: (t) => t,
+  in:     (t) => t * t,                                              // slow start
+  out:    (t) => 1 - (1 - t) * (1 - t),                              // soft landing
+  inout:  (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)),  // both
+};
+
     // The 3D world itself. Scene.tsx hands it over once at startup, so the engine can add objects.
     //#CReate command
     let world: THREE.Scene | null = null;
@@ -65,6 +79,21 @@ export function update(dt: number) {
     const entity = entities.get(id);
     if (entity) {
       entity.object.rotation.y += speed * dt;
+    }
+  }
+    for (const [id, m] of moves) {
+    const entity = entities.get(id);
+    if (!entity) { moves.delete(id); continue; }       // it was removed mid-move
+    // TODO B:
+    //  # time elapsed(each dt(time difference bn frames) added to the stack for each coming frames)(#BookMarked)
+    m.elapsed+=dt
+    //   2. t = how far along, from 0 to 1 (hint: Math.min(..., 1), so it never overshoots)
+    const t=Math.min(m.elapsed/m.duration, 1) //#so when it is at 50%, Math.min(1/2, 1), when at 100%(completed duration), Math.min(2.005/2.00,1)
+    //   3. entity.object.position.lerpVectors(m.from, m.to, m.ease(t))
+    entity.object.position.lerpVectors(m.from, m.to, m.ease(t))
+    //   4. if t is 1, the move is done → delete it from moves
+    if(t===1){
+      moves.delete(id);
     }
   }
 //# kill action based on timer
@@ -158,7 +187,7 @@ type ActionFn = (cmd: Command, targets: Entity[]) => string | null;
 */
 //# A key - value(is a function) pair,of stored commands
 const actionsByName: Record<string, ActionFn> = {
-  // spin <speed> [for=Ns] //#this is same as spin, spin(cmd,targets)
+  // spin <speed> [for=Ns] //#this is same as spin: spin(cmd,targets)
     spin(cmd, targets) {
       const speed = Number(cmd.main);                               // spin's one unlabeled value
       if (cmd.main === undefined || isNaN(speed)) return 'spin needs a number, like "spin 4"';
@@ -172,6 +201,37 @@ const actionsByName: Record<string, ActionFn> = {
       }
       return null;
     },
+      // move to=x,y,z [over=2s] [ease=inout]   (to= is where the BOTTOM ends up, like at=)
+  move(cmd, targets) {
+    if (!cmd.options.to) return 'move needs to=, like to=-2,0,1';
+    // TODO A: turn cmd.options.to into x, y, z numbers, and reject bad input.
+    //         You did exactly this for at= in create (two lines).
+    const [x, y, z] = (cmd.options.to ?? "0,0,0").split(",").map(Number);
+      if ([x, y, z].some(isNaN)) return 'to= needs 3 numbers, like to=0,0,0';
+
+    const duration = seconds(cmd.options.over ?? "1s");
+    if (isNaN(duration) || duration <= 0) return "over= must be a positive time, like over=2s";
+    const ease = EASES[cmd.options.ease ?? "inout"];
+    if (!ease) return `unknown ease (try: ${Object.keys(EASES).join(", ")})`;
+
+    for (const entity of targets) {
+      // to= is a BOTTOM point, but position is the object's own center point.
+      // Measure the gap between the two once, so the bottom lands exactly on to=.
+      const bounds = new THREE.Box3().setFromObject(entity.object);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const bottom = new THREE.Vector3(center.x, bounds.min.y, center.z);
+      const gap = entity.object.position.clone().sub(bottom);
+
+      moves.set(entity.id, {
+        from: entity.object.position.clone(),          // start from wherever it is NOW
+        to: new THREE.Vector3(x, y, z).add(gap),
+        elapsed: 0,
+        duration,
+        ease,
+      });
+    }
+    return null;
+  },
 
       // cake1 create cylinder at=0,1,0 size=1,0.5,1 color=pink tags=food,dessert
   create(cmd) {
@@ -262,6 +322,7 @@ export function clearWorld() {
     entities.clear();
     spins.clear();
     timers.clear();
+    moves.clear();
   // TODO: empty the actionLog list (hint: setting a list's .length to 0 empties it)
   actionLog.length= 0;
 }
