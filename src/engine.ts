@@ -1,8 +1,7 @@
 import * as THREE from "three";
-import { type Command, seconds } from "./command";
+import { type Command, seconds } from "./command.ts";
 
-// Everything that exists in the world, by ID. Grows with the engine (tags now; tracks, parts, recipes later).
-type Entity = { id: string; object: THREE.Object3D; tags: Set<string> };
+export type Entity = { id: string; object: THREE.Object3D; tags: Set<string> };
 const entities = new Map<string, Entity>();
 
 // The tag index: tag → the ids that carry it. Like a book's index: jump straight to a group
@@ -135,6 +134,11 @@ export function describeWorld(): string {
   }
   return lines.length ? lines.join("\n") : "(nothing exists yet)";
 }
+/* EVal */
+// For tools (like the eval) that need to look at every entity
+export function allEntities(): Entity[] {
+  return [...entities.values()];
+}
 
 // ─────────────────────────── THE ACTIONS ───────────────────────────
 // ActionFn = the RULE every action function must follow:
@@ -248,7 +252,16 @@ export function execute(cmd: Command, by: "ai" | "you"): string | null {
   console.log(`✔ ${cmd.target} ${cmd.verb} → ${targets.length} entit${targets.length === 1 ? "y" : "ies"}`);
   return null;
 }
-
-//-------create--------------------------------------------------------
+/*eval */
+// Empties everything: for tools (like the eval) that need a fresh world each run
+export function clearWorld() {
+  // TODO: .clear() every Map: entities, tagIndex, spins, timers
+    tagIndex.clear();
+    entities.clear();
+    spins.clear();
+    timers.clear();
+  // TODO: empty the actionLog list (hint: setting a list's .length to 0 empties it)
+  actionLog.length= 0;
+}
 
 

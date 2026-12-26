@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 const client = new OpenAI();
-
+//#this is a call from the server to the ai, to start the stream of pieces from the ai to the server
 // One turn of the conversation, as the model needs it (no `time`: it doesn't use raw milliseconds).
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -13,7 +13,7 @@ export async function* streamReply(instruction: string, messages: Turn[], model 
     });
     //# LOOP Through the incoming stream
     for await (const event of stream){
-        console.log("event:", event.type);
+        //console.log("event:", event.type);
         if(event.type==="response.output_text.delta"){
             yield event.delta;
         }
