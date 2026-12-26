@@ -114,7 +114,15 @@ for(const model of MODELS){
 // the table (without the long replies, they don't fit)
 console.table(results.map(({ reply, ...row }) => row));
 
+// save: one file per run (history) + latest.json (what the viewer opens)
+mkdirSync("public/evals", { recursive: true });
+const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");   // 2026-12-25T14-03-11
+const json = JSON.stringify(results, null, 2);
+writeFileSync(`public/evals/${stamp}.json`, json);
+writeFileSync("public/evals/latest.json", json);
+console.log(`saved public/evals/${stamp}.json`);
 
+/* EXPORt */
 //
 
 /*that is only for the 3d objects wh are not rotated, or have irregular shapes, how about that...huh..

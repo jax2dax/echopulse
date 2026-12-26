@@ -255,6 +255,8 @@ export function execute(cmd: Command, by: "ai" | "you"): string | null {
 /*eval */
 // Empties everything: for tools (like the eval) that need a fresh world each run
 export function clearWorld() {
+  // take every object out of the 3D scene first (after .clear() below we couldn't find them anymore)
+  for (const e of entities.values()) e.object.removeFromParent();
   // TODO: .clear() every Map: entities, tagIndex, spins, timers
     tagIndex.clear();
     entities.clear();
